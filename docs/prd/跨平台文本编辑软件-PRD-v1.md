@@ -1,0 +1,249 @@
+# 跨平台文本编辑软件 PRD v1.1
+
+- 状态：Final（范围已经用户确认）
+- 日期：2026-12-09
+- 交付对象：opencode（AI 编程 agent）及人类开发者
+- 项目根目录：`editor/`
+- 配套文件：`AGENTS.md`（opencode 自动读取的项目入口文件，复制到 `editor/` 根目录使用）
+- v1.1 变更：取消新建 PDF 功能（用户 2026-12-09 确认），PDF 仅保留浏览；agent 入口文件由 CLAUDE.md 改为 AGENTS.md；明确项目目录为 editor
+
+---
+
+## 1. 产品概述
+
+一款运行于 **Windows 和 Android** 的本地文件编辑工具，支持 txt、Markdown、Word（docx）、Excel（xlsx）、PowerPoint（pptx）五类文件的新建、浏览、保存，以及 PDF 浏览；其中 txt / Word / Excel 具备基本编辑能力，并支持将 Word 文档另存为 Markdown。
+
+- 目标用户：个人用户，本地单机使用
+- 产品形态：离线桌面/移动应用，无后端服务、无账号体系、无云同步
+- 平台要求：
+  - Windows 10 及以上（依赖系统 WebView2）
+  - Android 8.0 及以上（依赖系统 WebView，需较新版本，见 §10 风险）
+
+## 2. 目标与非目标
+
+### 2.1 目标（本期必须实现）
+
+| 格式 | 新建 | 浏览 | 编辑 | 保存 |
+|---|---|---|---|---|
+| txt | ✅ | ✅ | ✅ 纯文本编辑 | ✅ |
+| Markdown (.md) | ✅ | ✅ 渲染预览 | ✅ 源码编辑 | ✅ |
+| Word (.docx) | ✅ | ✅ 简化版式 | ✅ 基本富文本 | ✅（有损，见 §10） |
+| Excel (.xlsx) | ✅ | ✅ | ✅ 单元格/公式/基本格式 | ✅（有损，见 §10） |
+| PowerPoint (.pptx) | ✅ 模板化生成 | ✅ 简化浏览（提取文字+图片） | ❌ | ✅ |
+| PDF | ❌（已取消） | ✅ 原版式渲染 | ❌ | ❌（仅浏览） |
+| Word → Markdown | — | — | — | ✅ 一键另存 |
+
+### 2.2 非目标（明确不做，agent 不得自行实现）
+
+- **Word → PDF 转换：本期不做**（用户 2026-12-09 确认暂缓，列入 V2 规划）
+- **PDF 新建/生成：不做**（用户 2026-12-09 确认取消）
+- PDF 编辑、PPT 编辑
+- Office 高保真版式还原（复杂版式、艺术字、SmartArt、文本框、页眉页脚等不保证）
+- 旧二进制格式 .doc / .xls / .ppt（仅支持 OOXML：docx / xlsx / pptx；遇到旧格式给出明确提示）
+- 多人协作、云同步、账号登录、任何联网功能
+
+### 2.3 V2 规划（仅记录，不进入开发）
+
+Word → PDF 导出、高保真版式、最近文件列表增强、深色模式。
+
+## 3. 技术选型（已定，agent 不得擅自更换）
+
+| 层 | 选型 | 说明 |
+|---|---|---|
+| 应用框架 | Tauri 2.x | 一套代码构建 Windows + Android；系统能力走官方 JS 插件 |
+| 前端 | Vue 3 + TypeScript + Vite | 单页应用，运行在系统 WebView |
+| txt 编辑 | CodeMirror 6 | 纯文本编辑，支持大文件 |
+| Markdown | markdown-it（预览）+ CodeMirror 6（编辑） | 编辑/预览双栏或切换 |
+| Word 解析 | mammoth | docx → HTML（浏览与编辑导入） |
+| Word 编辑 | Tiptap 2 | 富文本编辑器（段落、加粗斜体、标题、列表、表格、图片） |
+| Word 生成 | docx（docx.js） | 内部模型 → docx 导出 |
+| Excel 读写 | ExcelJS | xlsx ↔ 内部数据 |
+| Excel 编辑 UI | @univerjs/presets + @univerjs/preset-sheets-core（Apache-2.0 开源部分） | 仅用开源表格编辑能力；**不引入任何 Univer 商业包/Server SDK** |
+| PPT 生成 | PptxGenJS | 模板化生成 pptx |
+| PPT 浏览 | JSZip + 自研 OOXML 简化解析 | 解压 pptx，按页提取文字与图片渲染为简化视图 |
+| PDF 浏览 | pdfjs-dist | 原版式渲染（PDF 仅浏览，不引入任何 PDF 生成库） |
+| Word→MD | mammoth + turndown（+ turndown-plugin-gfm） | docx → HTML → Markdown |
+| 单元测试 | Vitest | 转换层必须有测试 |
+
+版本规则：以上为主要版本约束。项目初始化时由 agent 解析各库**当时的最新稳定版**，写入 package.json 精确版本并提交 lockfile；所有 `@univerjs/*` 包必须保持同一版本号。禁止使用 alpha/beta/nightly 版本。
+
+## 4. 架构设计
+
+```
+┌─────────────────────────────────────────────┐
+│ UI 层（Vue 组件）                            │
+│  文件首页 / 各格式编辑器 / 预览器 / 转换入口   │
+├─────────────────────────────────────────────┤
+│ 格式转换层 converters/（纯 TS，可单测）       │
+│  每种格式: import(二进制)→内部模型→export     │
+│  docx↔HTML  xlsx↔表格快照  md→HTML 等        │
+├─────────────────────────────────────────────┤
+│ 文件访问抽象层 file/（唯一文件出入口）        │
+│  FileAdapter 接口: open/save/create/list     │
+│  ├─ Windows 实现: Tauri fs + dialog 插件     │
+│  └─ Android 实现: SAF（系统文件选择器授权）   │
+└─────────────────────────────────────────────┘
+```
+
+核心规则：
+
+1. **业务代码只依赖 FileAdapter 接口，禁止直接调用平台文件 API 或写死路径。** Android 通过 SAF 拿到的是 content URI 且授权可能失效，Windows 是普通路径，差异全部封在适配层内。
+2. 转换层不碰文件系统、不碰 DOM，输入输出均为内存数据（ArrayBuffer / string / 快照对象），保证可单测、可在两端复用。
+3. 有损转换（docx/xlsx 的导入再导出）必须在 UI 上向用户明示"复杂版式可能丢失"，首次保存时弹确认。
+
+### 数据流示例（打开并保存 docx）
+
+打开：FileAdapter.open → ArrayBuffer → converters/docx.import（mammoth → HTML）→ Tiptap 加载 → 用户编辑 → converters/docx.export（内部模型 → docx.js 生成 ArrayBuffer）→ FileAdapter.save。
+
+## 5. 目录结构（agent 按此创建，可微调但需在提交说明中注明）
+
+```
+editor/
+├─ AGENTS.md                  # opencode 入口文件（已提供模板）
+├─ package.json / tsconfig.json / vite.config.ts
+├─ src/
+│  ├─ main.ts / App.vue
+│  ├─ file/
+│  │  ├─ adapter.ts           # FileAdapter 接口与类型
+│  │  ├─ adapter.desktop.ts   # Windows 实现
+│  │  └─ adapter.android.ts   # Android SAF 实现
+│  ├─ converters/
+│  │  ├─ txt.ts  ├─ markdown.ts
+│  │  ├─ docx.ts  ├─ xlsx.ts
+│  │  ├─ pptx.ts
+│  │  └─ docxToMarkdown.ts
+│  ├─ editors/
+│  │  ├─ TextEditor.vue  ├─ MarkdownEditor.vue
+│  │  ├─ DocxEditor.vue  ├─ SheetEditor.vue
+│  │  └─ viewers/ (PdfViewer.vue / PptxViewer.vue)
+│  ├─ pages/ (Home.vue 文件列表与新建入口)
+│  └─ stores/ (当前文档状态、未保存标记)
+├─ src-tauri/
+│  ├─ tauri.conf.json  ├─ Cargo.toml  ├─ src/
+│  └─ gen/android/            # tauri android init 生成
+├─ tests/
+│  ├─ converters/*.test.ts
+│  └─ samples/                # 验收样例文件（见 §8）
+└─ docs/prd/跨平台文本编辑软件-PRD-v1.md
+```
+
+## 6. 用户故事与验收标准
+
+执行规则：按 priority 顺序执行；每个故事独立可验收、可在一个上下文窗口内完成；每完成一个故事提交一次 git；`passes` 由 agent 在验收通过后置 true，`notes` 记录实现要点。所有故事的验收都隐含两条通用项：**TypeScript 类型检查通过；Windows 端运行验证通过**（涉及 Android 差异的故事额外要求 Android 真机/模拟器验证）。已取消的故事编号保留不复用。
+
+### M0 双平台骨架
+
+**US-001 项目脚手架与双平台启动**（priority 1）
+作为开发者，我需要一个能在 Windows 和 Android 上运行的 Tauri 2 + Vue 3 空壳工程，以便后续功能有统一地基。
+验收：
+- `npm run tauri dev` 在 Windows 打开窗口显示首页占位
+- `npm run tauri android dev` 在模拟器/真机启动成功
+- 依赖版本已锁定并提交 lockfile；Typecheck 通过
+- README 记录双平台环境准备步骤（见 §9）
+
+**US-002 文件访问抽象层**（priority 2）
+作为开发者，我需要统一的 FileAdapter 接口，使业务代码不感知平台差异。
+验收：
+- 接口含 open（返回 ArrayBuffer + 文件句柄）、save、create、以及句柄持久化策略说明
+- Windows：系统对话框选择/保存文件，读写任意用户授权路径
+- Android：通过 SAF 打开与保存，重启应用后对已授权 URI 的失效有兜底（提示重新授权，不崩溃）
+- 权限被拒绝、文件不存在均有明确错误返回；Typecheck 通过；双端验证
+
+### M1 纯文本能力
+
+**US-003 txt 新建/浏览/编辑/保存**（priority 3）
+验收：新建→输入中文→保存→重新打开内容一致；1MB 文本打开不卡死；未保存关闭有提示；UTF-8 编码处理正确；Typecheck 通过。
+
+**US-004 Markdown 编辑与预览**（priority 4）
+验收：编辑/预览可切换；标题、列表、代码块、表格渲染正确；保存的 .md 源码与编辑内容一致；Typecheck 通过。
+
+### M2 Word 能力
+
+**US-005 docx 浏览**（priority 5）
+验收：mammoth 解析含中文、标题、列表、表格、内嵌图片的样例 docx，文字与图片完整显示；解析失败（损坏文件/旧 .doc）给出明确提示不崩溃；Typecheck 通过。
+
+**US-006 docx 基本编辑与保存**（priority 6）
+验收：
+- 浏览视图可切入编辑（Tiptap），支持段落、标题 1-3、加粗/斜体、有序/无序列表、表格、图片
+- 新建空白 docx、编辑后保存，用 Microsoft Word 或 WPS 打开无损坏提示
+- 打开→修改文字→保存→再打开，修改保留；首次保存弹出"复杂版式可能丢失"确认
+- 往返测试（tests/samples 的 docx 样例）通过；Typecheck 通过
+
+### M3 Excel 能力
+
+**US-007 xlsx 导入与浏览**（priority 7）
+验收：ExcelJS 读取样例 xlsx（多 sheet、中文、公式、合并单元格、基本样式）转为 Univer 快照并正确显示；公式计算结果与 Excel 一致（抽样 SUM/AVERAGE/IF）；Typecheck 通过。
+
+**US-008 xlsx 编辑与保存**（priority 8）
+验收：
+- 单元格编辑、增删行列、基本格式（加粗/背景色/数字格式）、公式输入可用
+- 新建空白 xlsx、编辑保存后 Excel/WPS 打开无损坏提示
+- 打开→改单元格→保存→再打开，修改保留；不支持的高级特性（图表、透视表等）在导入时提示"将丢失"
+- 往返测试通过；Typecheck 通过
+
+### M4 PDF 与 PPT
+
+**US-009 PDF 浏览**（priority 9）
+验收：pdfjs-dist 渲染多页中文 PDF，支持翻页/缩放；加密或损坏文件给出明确提示；Android 端验证通过；Typecheck 通过。
+
+**US-010 PDF 新建**（已取消，2026-12-09 用户确认）
+本故事取消，编号保留不复用，agent 跳过，不得实现任何 PDF 生成能力。
+
+**US-011 pptx 简化浏览**（priority 10）
+验收：解析样例 pptx，按页顺序显示每页文字与图片（简化排版，UI 标注"简化视图"）；不保证原版式；损坏/旧 .ppt 明确提示；Typecheck 通过。
+
+**US-012 pptx 模板化新建**（priority 11）
+验收：内置 1 套简洁模板；用户按页输入标题+正文（可插图），PptxGenJS 生成 pptx；PowerPoint/WPS 打开无损坏提示、页数与内容一致；Typecheck 通过。
+
+### M5 转换
+
+**US-013 Word → Markdown 另存**（priority 12）
+验收：对含标题、列表、表格、图片的样例 docx 一键导出 .md；标题/列表/表格转为对应 Markdown 语法（GFM 表格）；图片导出为同名文件夹内文件并用相对路径引用；转换结果在本应用 Markdown 预览中正常显示；Typecheck 通过。
+
+### 收尾
+
+**US-014 异常路径与体验统一**（priority 13）
+验收：统一处理文件过大（>50MB 提示）、不支持的扩展名、读写失败、Android 授权失效四类异常，均有用户可读提示；所有编辑器未保存关闭统一拦截；首页可新建五种格式（txt/md/docx/xlsx/pptx）并打开对应编辑器，PDF 仅提供打开浏览入口；双端手动走查清单（§8）全部通过。
+
+## 7. Agent 开发规范（红线）
+
+1. 严格按 US 顺序执行，一次只做一个故事；每个故事完成后：跑测试 → git commit（信息格式 `US-xxx: 标题`）→ 更新本文档 passes/notes。
+2. 禁止引入 §3 清单之外的第三方依赖；确有必要先在 notes 中说明理由并等用户确认。
+3. 禁止绕过 FileAdapter 直接访问文件系统；禁止在业务代码中出现平台判断散落（平台分支只允许在 file/ 目录和构建配置中）。
+4. 禁止实现 §2.2 非目标功能（尤其 Word→PDF 转换和 PDF 新建/生成）。
+5. 转换层每个模块必须有 Vitest 单测；"打开→改→保存→再打开"往返测试是 docx/xlsx 的硬性验收。
+6. 不硬编码绝对路径；不在日志输出文件全文内容。
+7. 遇到库能力与 PRD 冲突（如某格式特性无法实现），停下来在 notes 记录并询问用户，不得静默降级。
+
+## 8. 测试样例与双端走查
+
+`tests/samples/` 需准备（agent 生成或用户提供）：
+- txt：UTF-8 中文、1MB 大文件
+- md：含表格/代码块/图片引用
+- docx：中文+多级标题+列表+表格+内嵌图片；一个损坏文件；一个 .doc 旧格式
+- xlsx：多 sheet+公式+合并单元格+中文；一个损坏文件
+- pptx：3 页以上含图片；pdf：多页中文（仅用于浏览验收）
+
+双端手动走查清单（US-014 验收用）：五种可新建格式各走一遍"新建→保存→打开"，PDF 走一遍"打开样例→翻页/缩放"，docx/xlsx 各走一遍"打开样例→修改→保存→再打开"，Android 端额外验证 SAF 授权拒绝与重启后 URI 失效场景。
+
+## 9. 环境准备（Windows 开发机）
+
+1. Node.js LTS + pnpm/npm
+2. Rust 工具链（rustup，含 MSVC target）
+3. Visual Studio C++ Build Tools；WebView2 Runtime（Win10/11 一般已内置）
+4. Android Studio + Android SDK + NDK + JDK（Tauri Android 构建要求，版本按 Tauri 2 官方 prerequisites 文档）
+5. opencode（在 `editor/` 目录内启动，自动读取 AGENTS.md）
+6. `npm create tauri-app` 初始化后 `tauri android init`
+
+## 10. 已知风险与边界（向用户透明）
+
+| 风险 | 影响 | 对策 |
+|---|---|---|
+| docx/xlsx 往返有损 | 复杂版式、图表、透视表丢失 | 首次保存明确提示；PRD 已界定"基本编辑" |
+| Android WebView 版本参差 | Univer 编译目标 Chrome 88+，且依赖 Intl.Segmenter | 启动时检测能力，必要时引入 @formatjs/intl-segmenter polyfill；过旧 WebView 提示升级 |
+| pptx 无成熟渲染库 | 只能简化浏览 | 已界定为文字+图片提取视图 |
+| Android SAF 授权失效 | 重启后无法直接写回原文件 | 适配层兜底：提示重新选择保存位置 |
+
+---
+
+内容由 AI 生成

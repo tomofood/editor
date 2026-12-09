@@ -1,0 +1,108 @@
+# 跨平台文本编辑（editor）
+
+Tauri 2 + Vue 3 + TypeScript 的 Windows / Android 本地文本编辑软件。
+需求来源：`docs/prd/跨平台文本编辑软件-PRD-v1.md`；工程规范：`AGENTS.md`。
+
+## 当前状态
+
+US-001 项目脚手架完成：双平台空壳可启动，首页为占位页，并带 Intl.Segmenter 能力自检。
+
+Android 验证方式：**真机 + adb**（不使用模拟器）。
+
+## 环境准备（Windows 开发机）
+
+### 1. Node.js
+
+安装 Node.js LTS（本项目实测 Node 22.14 + npm 10.9）。
+
+```
+node -v
+npm -v
+```
+
+### 2. Rust 工具链
+
+安装 [rustup](https://rustup.rs/)，使用 **MSVC** 工具链（GNU 工具链不受支持）：
+
+```
+rustup default stable-msvc
+rustup target add aarch64-linux-android armv7-linux-androideabi i686-linux-android x86_64-linux-android
+```
+
+### 3. Visual Studio C++ Build Tools（MSVC）
+
+安装 “Visual Studio Build Tools 2022”，勾选 **使用 C++ 的桌面开发** 工作负载即可，
+右侧组件保留 **MSVC v143** 与 **一个 Windows SDK**（本机为 Windows 11 SDK 22621），
+取消 ARM64 工具与额外 SDK 版本，以便控制体积。
+
+### 4. WebView2 Runtime
+
+Win10/11 通常已内置；缺失时安装 Microsoft Edge WebView2 Runtime。
+
+### 5. Android 开发环境
+
+1. 安装 Android Studio（含 SDK Manager），或单独安装 Android SDK。
+2. 用 SDK Manager 安装：Android SDK Platform、Platform-Tools、Build-Tools、NDK (Side by side)、Command-line Tools。
+3. 设置环境变量（用户级即可，重开终端生效）：
+
+```
+ANDROID_HOME   = <Android SDK 目录>
+NDK_HOME       = <ANDROID_HOME>\ndk\<已安装的 NDK 版本>
+Path 追加      = %USERPROFILE%\.cargo\bin;<ANDROID_HOME>\platform-tools;<ANDROID_HOME>\cmdline-tools\latest\bin
+JAVA_HOME      = <JDK 17 目录>
+```
+
+4. 连接 Android 真机（本项目固定使用真机 + adb，不使用模拟器）：
+
+   1. 手机开启“开发者选项 → USB 调试”，用数据线连接电脑，并在手机上允许调试。
+   2. 确认设备在线：
+
+```
+adb devices
+```
+
+   3. `npm run tauri android dev` 会自动部署到在线真机。
+
+NDK 版本说明：tauri-cli 2.13 的缺省 NDK 为 29.x，但未强制校验；本项目实测 28.2.13676358
+（r28c）可用。若 Android 构建因 NDK 报错，改装 27.0.12077973 并把 `NDK_HOME` 指向它。
+
+## 常用命令
+
+```
+npm install                # 安装依赖（据 package-lock.json 精确还原）
+npm run tauri dev          # Windows 开发运行
+npm run tauri android dev  # Android 开发运行（需真机在线，adb devices 可见）
+npm run typecheck          # TypeScript 类型检查
+npm run test               # Vitest 单测
+npm run lint               # ESLint
+npm run format             # Prettier 格式化
+npm run tauri build        # Windows 打包
+```
+
+## 目录结构
+
+```
+src/
+  main.ts / App.vue        入口与根组件
+  pages/Home.vue           首页（占位 + 能力自检）
+  env/capabilities.ts      运行时能力检测与 Intl.Segmenter polyfill
+  file/                    文件访问层（US-002 起）
+  converters/              格式转换层（US-003 起）
+  editors/                 各格式编辑器（US-003 起）
+src-tauri/                 Tauri 工程（Rust）
+tests/                     Vitest 单测
+docs/prd/                  PRD
+```
+
+## 资源限制（4 GB 内存开发机）
+
+- Rust 并行编译限制为 2：已设置用户环境变量 `CARGO_BUILD_JOBS=2`；已打开的终端需重开生效，也可临时写成 `CARGO_BUILD_JOBS=2 npm run tauri dev`。
+- 每次构建/运行结束后清理残留进程（`editor.exe`、`cargo.exe`、所属 `msedgewebview2.exe`）。
+- **不要同时进行 Windows dev 与 Android 构建**，先停掉一端并确认进程退出后再启动另一端。
+- Android 验证固定使用真机 + adb，不使用模拟器。
+
+## 依赖与版本约定
+
+- package.json 使用精确版本（不带 `^`/`~`），并提交 `package-lock.json`；Rust 侧提交 `Cargo.lock`。
+- 所有 `@univerjs/*` 包在 US-007 统一以同一版本引入。
+- TypeScript 锁在 6.0.x：typescript-eslint 当前要求 `<6.1`，待其支持后升级。
