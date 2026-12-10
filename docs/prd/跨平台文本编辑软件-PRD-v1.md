@@ -233,6 +233,14 @@ editor/
 - 打开→改单元格→保存→再打开，修改保留；不支持的高级特性（图表、透视表等）在导入时提示"将丢失"
 - 往返测试通过；Typecheck 通过
 
+> **US-008 notes（2026-12-10）**
+>
+> - ExcelJS 4.4.0 无图表/透视表 API（`WorksheetProtection.pivotTables` 仅为保护开关，chartsheet 被忽略）。用户 2026-12-10 确认改用 **JSZip 3.10.2** 检查 `xl/charts`、`xl/pivotTables`、`xl/pivotCache`、`xl/slicers`、`xl/media` 等 OOXML 部件；导入即显示“将丢失”警告，保存前再次确认。
+> - 编辑：Univer 快照 → `exportXlsx` → ExcelJS Workbook；新建空白 xlsx 走 `createEmptyWorkbook`；首页新增“新建 xlsx”。
+> - 往返：sample.xlsx 改 B3=11 → D3=55、D6=225；合并/表头样式保留；`roundtrip-output.xlsx` 与 `new-blank-output.xlsx` 均由 WPS 12.1.0.20305 实际打开。
+> - 内存（同一份 sample.xlsx）：US-007 纯浏览 209 MB；US-008 只读（含 toolbar/formulaBar）325.7 MB；编辑 327.8 MB（+2.1 MB）；修改后 330.1 MB。绝对差主要来自编辑 UI，而非工作簿数据。
+> - 限制：Android 未验证；WPS 无修复提示需人工目视；未保存关闭拦截留到 US-014；条件格式/数据验证/批注/宏等“等”项未逐一检测。详见 `docs/notes/2026-12-10-us-008-xlsx.md`。
+
 ### M4 PDF 与 PPT
 
 **US-009 PDF 浏览**（priority 9）

@@ -5,6 +5,7 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 
 import ExcelJS from "exceljs";
+import JSZip from "jszip";
 
 const dir = path.dirname(fileURLToPath(import.meta.url));
 
@@ -103,11 +104,22 @@ notes.getCell("A3").font = { bold: true, color: { argb: "FFC00000" } };
 notes.getCell("B3").value = "公式由 Univer 计算";
 notes.getCell("B3").font = { italic: true };
 
-const buffer = await wb.xlsx.writeBuffer();
-fs.writeFileSync(path.join(dir, "sample.xlsx"), Buffer.from(buffer));
+const buffer = Buffer.from(await wb.xlsx.writeBuffer());
+fs.writeFileSync(path.join(dir, "sample.xlsx"), buffer);
+
+// 合成高级特性检测样例：在合法 xlsx 上追加图表/透视表部件路径。
+// 仅用于验证 detectUnsupportedFeatures，不是完整可渲染的图表/透视表文件。
+const advancedZip = await JSZip.loadAsync(buffer);
+advancedZip.file("xl/charts/chart1.xml", "<chartSpace/>");
+advancedZip.file("xl/pivotTables/pivotTable1.xml", "<pivotTableDefinition/>");
+advancedZip.file("xl/pivotCache/pivotCacheDefinition1.xml", "<pivotCacheDefinition/>");
+fs.writeFileSync(
+  path.join(dir, "advanced.xlsx"),
+  await advancedZip.generateAsync({ type: "nodebuffer" }),
+);
 
 // 截断 ZIP 中央目录，制造可复现的损坏 xlsx。
-fs.writeFileSync(path.join(dir, "corrupted.xlsx"), Buffer.from(buffer).subarray(0, 512));
+fs.writeFileSync(path.join(dir, "corrupted.xlsx"), buffer.subarray(0, 512));
 
 // 合成 OLE2 头，仅用于验证旧版 .xls 格式门。
 const legacy = Buffer.alloc(512);

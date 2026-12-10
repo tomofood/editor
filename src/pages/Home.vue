@@ -9,6 +9,7 @@ import {
   DOCX_FILTER,
   MARKDOWN_FILTER,
   TXT_FILTER,
+  XLSX_CREATE_FILTER,
   XLSX_FILTER,
 } from "../file/filters";
 import { newDocument, openBinaryDocument, openDocument } from "../stores/document";
@@ -71,6 +72,18 @@ function openDocx(): Promise<void> {
   });
 }
 
+function createXlsx(): Promise<void> {
+  return run("新建", async () => {
+    const handle = await (
+      await getFileAdapter()
+    ).create({
+      suggestedName: "未命名.xlsx",
+      filters: XLSX_CREATE_FILTER,
+    });
+    if (handle) newDocument(handle);
+  });
+}
+
 function openXlsx(): Promise<void> {
   return run("打开", async () => {
     const opened = await (await getFileAdapter()).open({ filters: XLSX_FILTER });
@@ -129,6 +142,7 @@ onMounted(async () => {
       <button type="button" :disabled="busy" @click="openMarkdown">打开 Markdown</button>
       <button type="button" :disabled="busy" @click="createDocx">新建 docx</button>
       <button type="button" :disabled="busy" @click="openDocx">打开 docx</button>
+      <button type="button" :disabled="busy" @click="createXlsx">新建 xlsx</button>
       <button type="button" :disabled="busy" @click="openXlsx">打开 xlsx</button>
     </div>
     <p v-if="message" class="message">{{ message }}</p>

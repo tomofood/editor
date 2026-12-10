@@ -5,6 +5,7 @@ import {
   DOCX_FILTER,
   MARKDOWN_FILTER,
   TXT_FILTER,
+  XLSX_CREATE_FILTER,
   XLSX_FILTER,
 } from "../../src/file/filters";
 
@@ -22,7 +23,8 @@ describe("文件对话框过滤", () => {
     expect(DOCX_CREATE_FILTER).toEqual([{ name: "Word 文档", extensions: ["docx"] }]);
   });
 
-  it("打开 xlsx 同时允许 .xls", () => {
+  it("打开 xlsx 同时允许 .xls，新建只允许 .xlsx", () => {
     expect(XLSX_FILTER).toEqual([{ name: "Excel 工作簿", extensions: ["xlsx", "xls"] }]);
+    expect(XLSX_CREATE_FILTER).toEqual([{ name: "Excel 工作簿", extensions: ["xlsx"] }]);
   });
 });

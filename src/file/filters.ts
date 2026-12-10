@@ -12,3 +12,6 @@ export const DOCX_CREATE_FILTER: FileFilter[] = [{ name: "Word 文档", extensio
 
 // 打开时同时允许 .xls，便于给出“另存为 .xlsx”的明确提示。
 export const XLSX_FILTER: FileFilter[] = [{ name: "Excel 工作簿", extensions: ["xlsx", "xls"] }];
+
+// 新建只允许 .xlsx，避免把 xlsx 二进制写成 .xls。
+export const XLSX_CREATE_FILTER: FileFilter[] = [{ name: "Excel 工作簿", extensions: ["xlsx"] }];

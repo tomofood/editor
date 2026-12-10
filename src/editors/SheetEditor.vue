@@ -1,22 +1,30 @@
 <script setup lang="ts">
 import { nextTick, onMounted, onUnmounted, ref } from "vue";
 import { onBackButtonPress } from "@tauri-apps/api/app";
+import { ask } from "@tauri-apps/plugin-dialog";
 import { createUniver, LocaleType } from "@univerjs/presets";
 import { UniverSheetsCorePreset } from "@univerjs/preset-sheets-core";
 import SheetsCoreZhCN from "@univerjs/preset-sheets-core/locales/zh-CN";
 import "@univerjs/preset-sheets-core/lib/index.css";
 
-import { importXlsx, XlsxParseError } from "../converters/xlsx";
-import { closeDocument, documentState } from "../stores/document";
+import { createEmptyWorkbook, exportXlsx, importXlsx, XlsxParseError } from "../converters/xlsx";
+import { getFileAdapter } from "../file";
+import { closeDocument, documentState, markSaved } from "../stores/document";
 
 const host = ref<HTMLDivElement | null>(null);
+const mode = ref<"preview" | "edit">("preview");
 const status = ref<"loading" | "ready" | "error">("loading");
 const error = ref("");
 const warnings = ref<string[]>([]);
 const parseMs = ref<number | null>(null);
 const renderMs = ref<number | null>(null);
+const saving = ref(false);
+const message = ref("");
+const unsupportedWarned = ref(false);
 
-let univer: ReturnType<typeof createUniver>["univer"] | null = null;
+type CreatedUniver = ReturnType<typeof createUniver>;
+let univer: CreatedUniver["univer"] | null = null;
+let workbook: ReturnType<CreatedUniver["univerAPI"]["createWorkbook"]> | null = null;
 let backListener: { unregister: () => Promise<void> } | undefined;
 
 function backToHome(): void {
@@ -26,11 +34,17 @@ function backToHome(): void {
 async function load(): Promise<void> {
   const started = globalThis.performance.now();
   try {
-    if (!documentState.data) {
-      throw new XlsxParseError("empty", "文件内容为空，无法解析 xlsx。");
+    let snapshot;
+    if (documentState.data) {
+      const result = await importXlsx(documentState.data);
+      snapshot = result.snapshot;
+      warnings.value = result.warnings;
+      mode.value = "preview";
+    } else {
+      // 新建空白 xlsx
+      snapshot = createEmptyWorkbook(documentState.name);
+      mode.value = "edit";
     }
-    const result = await importXlsx(documentState.data);
-    warnings.value = result.warnings;
     parseMs.value = Math.round(globalThis.performance.now() - started);
     status.value = "ready";
     await nextTick();
@@ -43,14 +57,14 @@ async function load(): Promise<void> {
         UniverSheetsCorePreset({
           container: host.value!,
           header: false,
-          toolbar: false,
-          formulaBar: false,
+          toolbar: true,
+          formulaBar: true,
         }),
       ],
     });
     univer = created.univer;
-    const workbook = created.univerAPI.createWorkbook(result.snapshot);
-    workbook.setEditable(false);
+    workbook = created.univerAPI.createWorkbook(snapshot);
+    workbook.setEditable(mode.value === "edit");
     if (import.meta.env.DEV) {
       (window as unknown as { __univerAPI?: typeof created.univerAPI }).__univerAPI =
         created.univerAPI;
@@ -63,6 +77,44 @@ async function load(): Promise<void> {
         : `无法解析 xlsx：${caught instanceof Error ? caught.message : String(caught)}`;
     status.value = "error";
     parseMs.value = Math.round(globalThis.performance.now() - started);
+  }
+}
+
+function showEdit(): void {
+  workbook?.setEditable(true);
+  mode.value = "edit";
+}
+
+function showPreview(): void {
+  workbook?.setEditable(false);
+  mode.value = "preview";
+}
+
+async function save(): Promise<void> {
+  if (saving.value || status.value !== "ready" || !documentState.handle || !workbook) return;
+
+  if (warnings.value.length > 0 && !unsupportedWarned.value) {
+    const confirmed = await ask("检测到不支持的高级特性，保存后将丢失且不可恢复，确定继续？", {
+      title: "保存 xlsx",
+      kind: "warning",
+      okLabel: "保存",
+      cancelLabel: "取消",
+    });
+    if (!confirmed) return;
+    unsupportedWarned.value = true;
+  }
+
+  saving.value = true;
+  message.value = "保存中…";
+  try {
+    const bytes = await exportXlsx(workbook.save());
+    await (await getFileAdapter()).save(documentState.handle, bytes);
+    markSaved();
+    message.value = `已保存 ${new Date().toLocaleTimeString()}`;
+  } catch (caught) {
+    message.value = `保存失败：${caught instanceof Error ? caught.message : String(caught)}`;
+  } finally {
+    saving.value = false;
   }
 }
 
@@ -80,6 +132,7 @@ onUnmounted(() => {
   }
   univer?.dispose();
   univer = null;
+  workbook = null;
 });
 </script>
 
@@ -88,18 +141,40 @@ onUnmounted(() => {
     <header>
       <button type="button" class="text-button" @click="backToHome">返回</button>
       <strong class="title">{{ documentState.name }}</strong>
-      <span class="badge">浏览</span>
+      <div class="modes">
+        <button
+          type="button"
+          :disabled="status !== 'ready'"
+          :class="{ active: mode === 'preview' }"
+          @click="showPreview"
+        >
+          浏览
+        </button>
+        <button
+          type="button"
+          :disabled="status !== 'ready'"
+          :class="{ active: mode === 'edit' }"
+          @click="showEdit"
+        >
+          编辑
+        </button>
+      </div>
+      <button type="button" :disabled="saving || status !== 'ready'" @click="save">保存</button>
     </header>
 
     <p class="meta">
       <span v-if="status === 'loading'">解析中…</span>
       <span v-else-if="status === 'ready'">
         解析 {{ parseMs }} ms<span v-if="renderMs !== null"> · 渲染 {{ renderMs }} ms</span>
-        <span v-if="warnings.length"> · {{ warnings.length }} 条提示</span>
+        <span v-if="message"> · {{ message }}</span>
       </span>
       <span v-else
         >解析失败<span v-if="parseMs !== null"> · {{ parseMs }} ms</span></span
       >
+    </p>
+
+    <p v-if="warnings.length" class="warning" data-testid="xlsx-warning">
+      {{ warnings.join(" ") }}
     </p>
 
     <div v-if="status === 'loading'" class="state">正在解析 xlsx…</div>
@@ -143,29 +218,49 @@ header {
   font-size: 14px;
   font-weight: 600;
 }
-.badge {
-  padding: 2px 8px;
-  font-size: 12px;
-  color: #656d76;
-  background: #f6f8fa;
-  border: 1px solid #d0d7de;
-  border-radius: 999px;
-}
 button {
   padding: 6px 12px;
   font-size: 13px;
   cursor: pointer;
+}
+button:disabled {
+  cursor: default;
+  opacity: 0.6;
 }
 .text-button {
   border: none;
   background: transparent;
   color: #0969da;
 }
+.modes {
+  display: flex;
+}
+.modes button {
+  border: 1px solid #d0d7de;
+  background: #f6f8fa;
+  color: #24292f;
+}
+.modes button + button {
+  border-left: none;
+}
+.modes button.active {
+  background: #0969da;
+  border-color: #0969da;
+  color: #ffffff;
+}
 .meta {
   margin: 0;
   padding: 6px 12px;
   font-size: 12px;
   color: #656d76;
+}
+.warning {
+  margin: 0;
+  padding: 8px 12px;
+  font-size: 12px;
+  color: #9a6700;
+  background: #fff8c5;
+  border-bottom: 1px solid #d4a72c;
 }
 .state {
   flex: 1;

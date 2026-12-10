@@ -19,6 +19,8 @@ US-006 docx 基本编辑与保存完成：Tiptap 2.27.3（10 个包精确同版�
 
 US-007 xlsx 导入与浏览完成：ExcelJS 4.4.0 读取多 sheet/中文/公式/合并/样式，转 Univer 1.6.3 快照并以只读方式浏览；SUM/AVERAGE/IF 结果与 Excel 一致。样例见 `tests/samples/xlsx/`。
 
+US-008 xlsx 编辑与保存完成：Univer 编辑 + ExcelJS 导出，新建空白 xlsx、往返保存、WPS 实开；图表/透视表等高级特性用 JSZip 检测并在导入/保存时提示将丢失。
+
 Android 验证方式：**真机 + adb**（不使用模拟器）。
 
 ## 环境准备（Windows 开发机）
