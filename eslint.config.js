@@ -36,6 +36,13 @@ export default tseslint.config(
         Intl: "readonly",
         setTimeout: "readonly",
         clearTimeout: "readonly",
+        TextEncoder: "readonly",
+        TextDecoder: "readonly",
+        performance: "readonly",
+        requestAnimationFrame: "readonly",
+        localStorage: "readonly",
+        HTMLDivElement: "readonly",
+        HTMLElement: "readonly",
       },
     },
     rules: {

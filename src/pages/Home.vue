@@ -1,10 +1,47 @@
 <script setup lang="ts">
 import { onMounted, ref } from "vue";
 import { ensureIntlSegmenter, segmenterWorks, type SegmenterStatus } from "../env/capabilities";
+import { decodeText } from "../converters/txt";
+import { getFileAdapter } from "../file";
+import { newDocument, openDocument } from "../stores/document";
 
 const appName = "跨平台文本编辑";
 const segmenterStatus = ref<SegmenterStatus | "checking">("checking");
 const segmenterOk = ref(false);
+const busy = ref(false);
+const message = ref("");
+
+const TXT_FILTER = [{ name: "文本文件", extensions: ["txt"] }];
+
+async function run(label: string, task: () => Promise<void>): Promise<void> {
+  busy.value = true;
+  message.value = "";
+  try {
+    await task();
+  } catch (error) {
+    message.value = `${label}失败：${error instanceof Error ? error.message : String(error)}`;
+  } finally {
+    busy.value = false;
+  }
+}
+
+function createTxt(): Promise<void> {
+  return run("新建", async () => {
+    const handle = await (await getFileAdapter()).create({
+      suggestedName: "未命名.txt",
+      filters: TXT_FILTER,
+    });
+    if (handle) newDocument(handle);
+  });
+}
+
+function openTxt(): Promise<void> {
+  return run("打开", async () => {
+    const opened = await (await getFileAdapter()).open({ filters: TXT_FILTER });
+    if (!opened) return;
+    openDocument(opened.handle, decodeText(opened.data));
+  });
+}
 
 onMounted(async () => {
   segmenterStatus.value = await ensureIntlSegmenter();
@@ -15,7 +52,7 @@ onMounted(async () => {
 <template>
   <main class="home">
     <h1>{{ appName }}</h1>
-    <p class="hint">项目骨架已就绪，功能开发中。</p>
+    <p class="hint">本地文本编辑 · txt</p>
 
     <dl class="checks">
       <dt>Intl.Segmenter</dt>
@@ -28,6 +65,12 @@ onMounted(async () => {
         <span>{{ segmenterOk ? "切分自检通过" : "切分自检失败" }}</span>
       </dd>
     </dl>
+
+    <div class="actions">
+      <button type="button" :disabled="busy" @click="createTxt">新建 txt</button>
+      <button type="button" :disabled="busy" @click="openTxt">打开 txt</button>
+    </div>
+    <p v-if="message" class="message">{{ message }}</p>
   </main>
 </template>
 
@@ -58,7 +101,7 @@ h1 {
   display: flex;
   justify-content: center;
   gap: 12px;
-  margin: 0;
+  margin: 0 0 36px;
   font-size: 13px;
   color: #656d76;
 }
@@ -71,5 +114,26 @@ dd {
 .sep {
   margin: 0 6px;
   color: #d0d7de;
+}
+.actions {
+  display: flex;
+  justify-content: center;
+  gap: 12px;
+}
+.actions button {
+  min-width: 120px;
+  padding: 10px 18px;
+  font-size: 14px;
+  cursor: pointer;
+}
+.actions button:disabled {
+  cursor: default;
+  opacity: 0.6;
+}
+.message {
+  margin-top: 20px;
+  font-size: 13px;
+  color: #cf222e;
+  word-break: break-all;
 }
 </style>

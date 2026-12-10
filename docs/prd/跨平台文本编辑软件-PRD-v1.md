@@ -166,6 +166,14 @@ editor/
 **US-004 Markdown 编辑与预览**（priority 4）
 验收：编辑/预览可切换；标题、列表、代码块、表格渲染正确；保存的 .md 源码与编辑内容一致；Typecheck 通过。
 
+> **US-003 notes（2026-12-10）**
+>
+> - 编辑器 CodeMirror 6，精确版本：`codemirror@6.0.2`、`@codemirror/view@6.44.2`、`@codemirror/state@6.7.6`（lockfile 已提交）。
+> - 实现：`src/converters/txt.ts`（严格 UTF-8，非法字节报错、去 BOM）、`src/editors/TextEditor.vue`、`src/stores/document.ts`；首页提供“新建 txt / 打开 txt”。
+> - 1MB 样例（`tests/samples/txt/large-1mb.txt`，1.32 MB / 615,944 字符）：Windows 首次 246 ms、复测 34 ms；Android 真机 30 ms，无卡死。
+> - 未保存：Windows 关闭窗口与返回均确认；Android 返回键弹出中文“取消 / 返回”，确认后回首页，首页再返回退出应用。
+> - 往返：Windows 与 Android 均验证新建→输入中文→保存→重开内容一致；中文/emoji 正常。
+
 ### M2 Word 能力
 
 **US-005 docx 浏览**（priority 5）

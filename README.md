@@ -9,6 +9,8 @@ US-001 项目脚手架完成：双平台空壳可启动，首页为占位页，�
 
 US-002 文件访问抽象层完成：`src/file/adapter.ts` 定义接口与错误；Windows 用官方 dialog/fs 插件，Android 用 `tauri-plugin-android-fs` 31.0.1（SAF）。Windows 打开/写回/新建保存与 Android 真机（打开、新建、应用重启、设备重启、授权失效兜底）均已验证；单测 20 个通过。
 
+US-003 txt 编辑完成：CodeMirror 6（精确版本锁定）、严格 UTF-8、新建/打开/保存/未保存提示；1MB 样例 Windows 34–246 ms、Android 真机 30 ms。样例见 `tests/samples/txt/`。
+
 Android 验证方式：**真机 + adb**（不使用模拟器）。
 
 ## 环境准备（Windows 开发机）
