@@ -96,6 +96,19 @@ tests/                     Vitest 单测
 docs/prd/                  PRD
 ```
 
+## Android 构建（Gradle）配置
+
+以下配置已入库，换机器时可复现：
+
+- **并发与缓存**：`src-tauri/gen/android/gradle.properties` 已提交 `org.gradle.workers.max=2`、`kotlin.incremental=false`（4 GB 机器避免 AAPT2 超时；Kotlin 增量缓存跨 C:/E: 盘会报 different roots）。
+- **国内镜像**：仓库内 `docs/gradle/init.gradle` 为阿里云优先的 Gradle init 脚本。安装到本机：
+  ```
+  Copy-Item docs/gradle/init.gradle "$env:USERPROFILE\.gradle\init.gradle"
+  ```
+  该文件不随 Gradle 缓存分发，换机器需重新复制。
+- **Gradle 发行包缓存**：wrapper 使用 9.9.2。官方源下载超时时，可从腾讯镜像预下载 `gradle-9.9.2-bin.zip`，放到 `%USERPROFILE%\.gradle\wrapper\dists\gradle-9.9.2-bin\<hash>\` 后重试；该缓存仅存在于本机，不入库。
+- Maven 依赖由上面的 init 脚本走镜像；首次构建仍需联网。
+
 ## 资源限制（4 GB 内存开发机）
 
 - Rust 并行编译限制为 2：已设置用户环境变量 `CARGO_BUILD_JOBS=2`；已打开的终端需重开生效，也可临时写成 `CARGO_BUILD_JOBS=2 npm run tauri dev`。

@@ -1,0 +1,31 @@
+// 本机 Gradle 镜像（阿里云优先），用于国内网络下 Android 依赖下载。
+// 安装：复制到 %USERPROFILE%\.gradle\init.gradle（Windows）或 ~/.gradle/init.gradle。
+def mirrors = [
+    "https://maven.aliyun.com/repository/google",
+    "https://maven.aliyun.com/repository/public",
+    "https://maven.aliyun.com/repository/gradle-plugin",
+]
+
+beforeSettings { settings ->
+    settings.pluginManagement.repositories {
+        mirrors.each { mirrorUrl -> maven { url = uri(mirrorUrl) } }
+        gradlePluginPortal()
+        google()
+        mavenCentral()
+    }
+}
+
+allprojects {
+    buildscript {
+        repositories {
+            mirrors.each { mirrorUrl -> maven { url = uri(mirrorUrl) } }
+            google()
+            mavenCentral()
+        }
+    }
+    repositories {
+        mirrors.each { mirrorUrl -> maven { url = uri(mirrorUrl) } }
+        google()
+        mavenCentral()
+    }
+}
