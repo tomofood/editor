@@ -17,6 +17,9 @@
   "dependencies": {
     "@formatjs/intl-segmenter": "12.3.5",
     "@tauri-apps/api": "2.13.0",
+    "@tauri-apps/plugin-dialog": "2.9.0",
+    "@tauri-apps/plugin-fs": "2.8.0",
+    "tauri-plugin-android-fs-api": "31.0.1",
     "vue": "3.5.47"
   },
   "devDependencies": {

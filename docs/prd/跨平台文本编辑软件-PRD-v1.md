@@ -149,6 +149,15 @@ editor/
 - Android：通过 SAF 打开与保存，重启应用后对已授权 URI 的失效有兜底（提示重新授权，不崩溃）
 - 权限被拒绝、文件不存在均有明确错误返回；Typecheck 通过；双端验证
 
+> **US-002 notes（2026-12-09）**
+>
+> - 清单外依赖：Rust crate `tauri-plugin-android-fs` 与 npm 包 `tauri-plugin-android-fs-api`，均锁定 **31.0.1**（精确一致）。引入理由：Tauri 官方无 SAF 插件，`plugin-fs` 无法读写 `content://` URI；Android 必须通过 SAF 访问用户文件，自研 Kotlin 插件在 4 GB 开发机上调试成本不可控。用户 2026-12-09 确认采用。
+> - 该插件的所有调用只允许出现在 `src/file/adapter.android.ts`，业务代码不得直接引用。
+> - 权限注意：`android-fs:default` 等同 `all-without-delete`，**不包含写命令**；必须显式追加 `android-fs:allow-write-file`，否则写入会返回 `write_file not allowed`。
+> - 验证（2026-12-10）：Windows 打开/写回/新建保存通过；Android 真机 MTN-AN00（Android 16）打开、新建、应用重启、**设备重启**后写回均通过；撤销持久化授权后返回 `permission-denied` 并提示重新选择。临时自检 UI 已移除。
+> - 待真机验证：`persistPickerUriPermission`（takePersistableUriPermission）与 `checkPersistedPickerUriPermission` 在设备重启后的行为；授权失效时适配器返回 `permission-denied`，UI 提示重新选择保存位置。
+> - Windows 端使用官方 `@tauri-apps/plugin-dialog` 2.9.0 + `@tauri-apps/plugin-fs` 2.8.0。
+
 ### M1 纯文本能力
 
 **US-003 txt 新建/浏览/编辑/保存**（priority 3）
