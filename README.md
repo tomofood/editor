@@ -13,6 +13,8 @@ US-003 txt 编辑完成：CodeMirror 6（精确版本锁定）、严格 UTF-8、
 
 US-004 Markdown 编辑与预览完成：CodeMirror 6 编辑 + markdown-it 15.0.3 预览，编辑/预览切换，标题、列表、代码块、表格渲染；保存源码与编辑内容一致。样例见 `tests/samples/markdown/`。
 
+US-005 docx 浏览完成：mammoth 1.13.1 解析中文、多级标题、列表、表格与内嵌图片；损坏 docx / 旧 .doc 给出明确提示。样例与生成脚本见 `tests/samples/docx/`。
+
 Android 验证方式：**真机 + adb**（不使用模拟器）。
 
 ## 环境准备（Windows 开发机）

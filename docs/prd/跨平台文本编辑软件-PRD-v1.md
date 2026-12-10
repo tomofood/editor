@@ -187,6 +187,14 @@ editor/
 **US-005 docx 浏览**（priority 5）
 验收：mammoth 解析含中文、标题、列表、表格、内嵌图片的样例 docx，文字与图片完整显示；解析失败（损坏文件/旧 .doc）给出明确提示不崩溃；Typecheck 通过。
 
+> **US-005 notes（2026-12-10）**
+>
+> - `mammoth@1.13.1` 解析，图片经 `mammoth.images.dataUri` 转 data URI；`docx@9.16.2` 仅用于生成样例（US-006 复用）。
+> - 样例构造：`tests/samples/docx/generate.mjs` 生成 `sample.docx`（中文、多级标题、列表、表格、内嵌图）；`corrupted.docx` 为前 512 B 截断；`legacy.doc` 为 OLE2 魔数 + 零填充的合成文件。
+> - 验证（Windows，Tauri dev + CDP）：样例 193 ms 加载，h1/h2/h3、列表、3 行表格、data URI 图片均正常；损坏文件 1 ms、旧 .doc 0 ms 给出中文错误。
+> - 内存：sample.docx 应用内 JS heap 增量约 1.0 MB；0.83 MB 合成 docx 在 Node 侧峰值工作集 138.5 MB、RSS +37.3 MB、耗时 743 ms。US-006 编辑需继续观察多 MB 文档的内存叠加。
+> - 限制：原生打开对话框人工点选未自动化；US-005 无 Android 差异，未做真机验证。详见 `docs/notes/2026-12-10-us-005-docx-浏览.md`。
+
 **US-006 docx 基本编辑与保存**（priority 6）
 验收：
 - 浏览视图可切入编辑（Tiptap），支持段落、标题 1-3、加粗/斜体、有序/无序列表、表格、图片

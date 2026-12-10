@@ -4,8 +4,8 @@ import { ensureIntlSegmenter, segmenterWorks, type SegmenterStatus } from "../en
 import { decodeMarkdown } from "../converters/markdown";
 import { decodeText } from "../converters/txt";
 import { getFileAdapter } from "../file";
-import { MARKDOWN_FILTER, TXT_FILTER } from "../file/filters";
-import { newDocument, openDocument } from "../stores/document";
+import { DOCX_FILTER, MARKDOWN_FILTER, TXT_FILTER } from "../file/filters";
+import { newDocument, openBinaryDocument, openDocument } from "../stores/document";
 
 const appName = "跨平台文本编辑";
 const segmenterStatus = ref<SegmenterStatus | "checking">("checking");
@@ -42,6 +42,14 @@ function openTxt(): Promise<void> {
     const opened = await (await getFileAdapter()).open({ filters: TXT_FILTER });
     if (!opened) return;
     openDocument(opened.handle, decodeText(opened.data));
+  });
+}
+
+function openDocx(): Promise<void> {
+  return run("打开", async () => {
+    const opened = await (await getFileAdapter()).open({ filters: DOCX_FILTER });
+    if (!opened) return;
+    openBinaryDocument(opened.handle, opened.data);
   });
 }
 
@@ -93,6 +101,7 @@ onMounted(async () => {
       <button type="button" :disabled="busy" @click="openTxt">打开 txt</button>
       <button type="button" :disabled="busy" @click="createMarkdown">新建 Markdown</button>
       <button type="button" :disabled="busy" @click="openMarkdown">打开 Markdown</button>
+      <button type="button" :disabled="busy" @click="openDocx">打开 docx</button>
     </div>
     <p v-if="message" class="message">{{ message }}</p>
   </main>

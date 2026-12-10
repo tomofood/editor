@@ -2,10 +2,12 @@ import { reactive } from "vue";
 
 import type { FileHandle } from "../file/adapter";
 
-export type DocumentFormat = "txt" | "markdown";
+export type DocumentFormat = "txt" | "markdown" | "docx";
 
 function formatFromName(name: string): DocumentFormat {
-  return /\.(md|markdown)$/i.test(name) ? "markdown" : "txt";
+  if (/\.(md|markdown)$/i.test(name)) return "markdown";
+  if (/\.(docx|doc)$/i.test(name)) return "docx";
+  return "txt";
 }
 
 export const documentState = reactive({
@@ -14,6 +16,7 @@ export const documentState = reactive({
   name: "",
   format: "txt" as DocumentFormat,
   content: "",
+  data: null as ArrayBuffer | null,
   dirty: false,
 });
 
@@ -23,6 +26,7 @@ export function openDocument(handle: FileHandle, content: string): void {
   documentState.name = handle.name;
   documentState.format = formatFromName(handle.name);
   documentState.content = content;
+  documentState.data = null;
   documentState.dirty = false;
 }
 
@@ -32,7 +36,18 @@ export function newDocument(handle: FileHandle): void {
   documentState.name = handle.name;
   documentState.format = formatFromName(handle.name);
   documentState.content = "";
+  documentState.data = null;
   documentState.dirty = true;
+}
+
+export function openBinaryDocument(handle: FileHandle, data: ArrayBuffer): void {
+  documentState.active = true;
+  documentState.handle = handle;
+  documentState.name = handle.name;
+  documentState.format = formatFromName(handle.name);
+  documentState.content = "";
+  documentState.data = data;
+  documentState.dirty = false;
 }
 
 export function markDirty(): void {
@@ -49,5 +64,6 @@ export function closeDocument(): void {
   documentState.name = "";
   documentState.format = "txt";
   documentState.content = "";
+  documentState.data = null;
   documentState.dirty = false;
 }
