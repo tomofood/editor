@@ -1,6 +1,24 @@
-/** docx 转换层：mammoth 解析为 HTML，纯函数，不碰 DOM / 文件系统。 */
+/** docx 转换层：mammoth 导入 HTML / Tiptap JSON，docx.js 导出，纯函数，不碰 DOM / 文件系统。 */
 
+import type { JSONContent } from "@tiptap/core";
+import { generateJSON } from "@tiptap/html";
 import mammoth from "mammoth";
+import {
+  AlignmentType,
+  Document as DocxDocument,
+  HeadingLevel,
+  ImageRun,
+  LevelFormat,
+  Packer,
+  Paragraph,
+  Table,
+  TableCell,
+  TableRow,
+  TextRun,
+  WidthType,
+} from "docx";
+
+import { tiptapExtensions } from "./tiptapExtensions";
 
 export type DocxErrorCode = "legacy-doc" | "invalid" | "empty";
 
@@ -16,6 +34,16 @@ export class DocxParseError extends Error {
   }
 }
 
+export class DocxExportError extends Error {
+  readonly cause?: unknown;
+
+  constructor(message: string, cause?: unknown) {
+    super(message);
+    this.name = "DocxExportError";
+    this.cause = cause;
+  }
+}
+
 export interface DocxImportResult {
   html: string;
   warnings: string[];
@@ -24,6 +52,15 @@ export interface DocxImportResult {
 const ZIP_SIGNATURE = [0x50, 0x4b, 0x03, 0x04];
 // OLE2 复合文档：旧版 .doc，以及加密的 Office 文件都以此开头。
 const OLE_SIGNATURE = [0xd0, 0xcf, 0x11, 0xe0, 0xa1, 0xb1, 0x1a, 0xe1];
+
+const ORDERED_LIST_REFERENCE = "us006-ordered-list";
+const ORDERED_LEVELS = Array.from({ length: 9 }, (_, level) => ({
+  level,
+  format: LevelFormat.DECIMAL,
+  text: `%${level + 1}.`,
+  alignment: AlignmentType.START,
+  style: { paragraph: { indent: { left: 720 * (level + 1), hanging: 360 } } },
+}));
 
 function startsWith(bytes: Uint8Array, signature: number[]): boolean {
   if (bytes.length < signature.length) return false;
@@ -68,4 +105,170 @@ export async function importDocx(data: ArrayBuffer): Promise<DocxImportResult> {
       error,
     );
   }
+}
+
+/** 把 mammoth HTML 转成 Tiptap JSON；与编辑器共用同一份扩展列表。 */
+export function docxHtmlToJson(html: string): JSONContent {
+  return generateJSON(html, tiptapExtensions) as JSONContent;
+}
+
+function inlineRuns(nodes: JSONContent[] | undefined, forceBold = false): TextRun[] {
+  const runs: TextRun[] = [];
+  for (const node of nodes ?? []) {
+    if (node.type === "text") {
+      const marks = new Set((node.marks ?? []).map((mark) => mark.type));
+      runs.push(
+        new TextRun({
+          text: node.text ?? "",
+          bold: forceBold || marks.has("bold"),
+          italics: marks.has("italic"),
+          ...(marks.has("code") ? { font: "Consolas" } : {}),
+        }),
+      );
+    } else if (node.type === "hardBreak") {
+      runs.push(new TextRun({ break: 1 }));
+    } else if (node.content) {
+      runs.push(...inlineRuns(node.content, forceBold));
+    } else if (node.text) {
+      runs.push(new TextRun({ text: node.text, bold: forceBold }));
+    }
+  }
+  if (runs.length === 0) runs.push(new TextRun(""));
+  return runs;
+}
+
+function headingLevel(level: unknown): (typeof HeadingLevel)[keyof typeof HeadingLevel] {
+  if (level === 3) return HeadingLevel.HEADING_3;
+  if (level === 2) return HeadingLevel.HEADING_2;
+  return HeadingLevel.HEADING_1;
+}
+
+function textContent(node: JSONContent): string {
+  if (node.text) return node.text;
+  return (node.content ?? []).map(textContent).join("");
+}
+
+function buildImage(node: JSONContent): ImageRun {
+  const src = typeof node.attrs?.src === "string" ? node.attrs.src : "";
+  const match = /^data:image\/(png|jpe?g|gif|bmp);base64,([a-z0-9+/=\s]+)$/i.exec(src);
+  if (!match) {
+    throw new DocxExportError("仅支持从 docx 导入的内嵌图片（data URI）保存。");
+  }
+  const type = match[1].toLowerCase().replace("jpeg", "jpg") as "png" | "jpg" | "gif" | "bmp";
+  const data = Uint8Array.from(atob(match[2].replace(/\s/g, "")), (char) => char.charCodeAt(0));
+  const width = Math.max(16, Math.min(Number(node.attrs?.width) || 320, 800));
+  const height = Math.max(16, Math.min(Number(node.attrs?.height) || 240, 800));
+  return new ImageRun({ type, data, transformation: { width, height } });
+}
+
+function buildList(
+  list: JSONContent,
+  kind: "bullet" | "ordered",
+  level: number,
+): (Paragraph | Table)[] {
+  const safeLevel = Math.min(level, 8);
+  const paragraphs: (Paragraph | Table)[] = [];
+  for (const item of list.content ?? []) {
+    for (const child of item.content ?? []) {
+      if (child.type === "paragraph") {
+        paragraphs.push(
+          new Paragraph({
+            children: inlineRuns(child.content),
+            ...(kind === "bullet"
+              ? { bullet: { level: safeLevel } }
+              : { numbering: { reference: ORDERED_LIST_REFERENCE, level: safeLevel } }),
+          }),
+        );
+      } else if (child.type === "bulletList" || child.type === "orderedList") {
+        paragraphs.push(
+          ...buildList(child, child.type === "bulletList" ? "bullet" : "ordered", safeLevel + 1),
+        );
+      } else if (child.type === "image") {
+        paragraphs.push(new Paragraph({ children: [buildImage(child)] }));
+      } else {
+        paragraphs.push(...buildBlocks([child]));
+      }
+    }
+  }
+  return paragraphs;
+}
+
+function buildTable(node: JSONContent): Table {
+  const rows = (node.content ?? []).map(
+    (row) =>
+      new TableRow({
+        children: (row.content ?? []).map((cell) => {
+          const cellBlocks = buildBlocks(cell.content ?? []);
+          return new TableCell({
+            children: cellBlocks.length > 0 ? cellBlocks : [new Paragraph("")],
+            ...(Number(cell.attrs?.colspan) > 1 ? { columnSpan: Number(cell.attrs?.colspan) } : {}),
+            ...(Number(cell.attrs?.rowspan) > 1 ? { rowSpan: Number(cell.attrs?.rowspan) } : {}),
+          });
+        }),
+      }),
+  );
+  return new Table({ rows, width: { size: 100, type: WidthType.PERCENTAGE } });
+}
+
+function buildBlocks(nodes: JSONContent[] | undefined): (Paragraph | Table)[] {
+  const blocks: (Paragraph | Table)[] = [];
+  for (const node of nodes ?? []) {
+    switch (node.type) {
+      case "paragraph":
+        blocks.push(new Paragraph({ children: inlineRuns(node.content) }));
+        break;
+      case "heading":
+        blocks.push(
+          new Paragraph({
+            heading: headingLevel(node.attrs?.level),
+            children: inlineRuns(node.content),
+          }),
+        );
+        break;
+      case "bulletList":
+        blocks.push(...buildList(node, "bullet", 0));
+        break;
+      case "orderedList":
+        blocks.push(...buildList(node, "ordered", 0));
+        break;
+      case "table":
+        blocks.push(buildTable(node));
+        break;
+      case "image":
+        blocks.push(new Paragraph({ children: [buildImage(node)] }));
+        break;
+      case "codeBlock":
+        blocks.push(
+          new Paragraph({
+            children: [new TextRun({ text: textContent(node), font: "Consolas" })],
+          }),
+        );
+        break;
+      case "blockquote":
+        blocks.push(...buildBlocks(node.content));
+        break;
+      case "horizontalRule":
+        blocks.push(new Paragraph({ text: "" }));
+        break;
+      default:
+        if (node.content) blocks.push(...buildBlocks(node.content));
+        else if (node.text) blocks.push(new Paragraph({ children: inlineRuns([node]) }));
+    }
+  }
+  return blocks;
+}
+
+/** Tiptap JSON → docx 二进制；浏览器与 Node 均可调用。 */
+export async function exportDocx(content: JSONContent): Promise<Uint8Array> {
+  const blocks = buildBlocks(content.content);
+  const document = new DocxDocument({
+    numbering: { config: [{ reference: ORDERED_LIST_REFERENCE, levels: ORDERED_LEVELS }] },
+    sections: [
+      {
+        children: blocks.length > 0 ? blocks : [new Paragraph("")],
+      },
+    ],
+  });
+  const blob = await Packer.toBlob(document);
+  return new Uint8Array(await blob.arrayBuffer());
 }

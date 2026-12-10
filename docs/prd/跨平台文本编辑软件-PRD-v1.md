@@ -202,6 +202,15 @@ editor/
 - 打开→修改文字→保存→再打开，修改保留；首次保存弹出"复杂版式可能丢失"确认
 - 往返测试（tests/samples 的 docx 样例）通过；Typecheck 通过
 
+> **US-006 notes（2026-12-10）**
+>
+> - Tiptap 固定 **2.27.3**，10 个 `@tiptap/*` 包全部精确同版本；`tests/tiptap-version.test.ts` 断言版本一致。HTML 导入用 `@tiptap/html` 的 `generateJSON`，与编辑器共用 `src/converters/tiptapExtensions.ts`。
+> - 导出：Tiptap JSON → docx.js（段落/标题 1–3/加粗斜体/嵌套列表/表格/图片），图片仅支持 data URI。
+> - 往返：自动化 3 项通过（含改字导出再解析）；应用内导出 10,720 B 的 `roundtrip-output.docx`，mammoth 再解析修改/表格/图片均在；已用本机 WPS 12.1.0.20305 实际打开，窗口标题为 `roundtrip-output.docx - WPS Office`。
+> - 首次保存：点击保存弹出原生“复杂版式可能丢失”确认；自动化无法点击确认按钮，取消会中止保存，最终确认需人工。
+> - 内存（同一份 `large-0.83mb.docx`，888,782 B）：应用内预览 690 ms / 47,573,783 B；Tiptap 初始化 1,572 ms、峰值 50,734,060 B（+3.16 MB）；导出峰值 76,675,186 B（+24.06 MB）；Node 峰值工作集 105.8 MiB。详见 `docs/notes/2026-12-10-us-006-docx-编辑.md`。
+> - 限制：WPS 无修复提示需用户目视最终确认；US-006 无 Android 差异，未做真机验证。
+
 ### M3 Excel 能力
 
 **US-007 xlsx 导入与浏览**（priority 7）

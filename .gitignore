@@ -25,3 +25,6 @@ dist-ssr
 
 # Vitest 报告产物
 .vitest
+
+# Office 临时锁文件
+~$*

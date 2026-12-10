@@ -15,6 +15,8 @@ US-004 Markdown 编辑与预览完成：CodeMirror 6 编辑 + markdown-it 15.0.3
 
 US-005 docx 浏览完成：mammoth 1.13.1 解析中文、多级标题、列表、表格与内嵌图片；损坏 docx / 旧 .doc 给出明确提示。样例与生成脚本见 `tests/samples/docx/`。
 
+US-006 docx 基本编辑与保存完成：Tiptap 2.27.3（10 个包精确同版本）编辑，docx.js 导出；首次保存确认、往返测试、同一份 0.83 MB 样例的编辑态内存峰值已记录。
+
 Android 验证方式：**真机 + adb**（不使用模拟器）。
 
 ## 环境准备（Windows 开发机）

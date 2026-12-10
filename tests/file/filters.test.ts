@@ -1,6 +1,11 @@
 import { describe, expect, it } from "vitest";
 
-import { MARKDOWN_FILTER, TXT_FILTER } from "../../src/file/filters";
+import {
+  DOCX_CREATE_FILTER,
+  DOCX_FILTER,
+  MARKDOWN_FILTER,
+  TXT_FILTER,
+} from "../../src/file/filters";
 
 describe("文件对话框过滤", () => {
   it("txt 只允许 .txt", () => {
@@ -9,5 +14,10 @@ describe("文件对话框过滤", () => {
 
   it("Markdown 允许 .md 与 .markdown", () => {
     expect(MARKDOWN_FILTER).toEqual([{ name: "Markdown", extensions: ["md", "markdown"] }]);
+  });
+
+  it("打开 docx 同时允许 .doc，新建只允许 .docx", () => {
+    expect(DOCX_FILTER).toEqual([{ name: "Word 文档", extensions: ["docx", "doc"] }]);
+    expect(DOCX_CREATE_FILTER).toEqual([{ name: "Word 文档", extensions: ["docx"] }]);
   });
 });

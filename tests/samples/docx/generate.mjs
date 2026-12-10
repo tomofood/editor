@@ -94,6 +94,40 @@ const doc = new Document({
 const buffer = await Packer.toBuffer(doc);
 fs.writeFileSync(path.join(dir, "sample.docx"), buffer);
 
+// US-006 内存基线：确定性生成约 0.83 MB 的大文档，浏览/编辑都测这一份。
+function xorshift32(seed) {
+  let x = seed >>> 0;
+  return () => {
+    x ^= x << 13;
+    x >>>= 0;
+    x ^= x >>> 17;
+    x ^= x << 5;
+    x >>>= 0;
+    return x;
+  };
+}
+
+const random = xorshift32(0x9e3779b9);
+function randomHex(bytes) {
+  let output = "";
+  for (let i = 0; i < bytes; i += 1) {
+    output += (random() & 0xff).toString(16).padStart(2, "0");
+  }
+  return output;
+}
+
+const largeParagraphs = [];
+for (let i = 0; i < 6000; i += 1) {
+  largeParagraphs.push(
+    new Paragraph({ children: [new TextRun(`${i}:${randomHex(120)}`)] }),
+  );
+}
+const largeDoc = new Document({ sections: [{ children: largeParagraphs }] });
+fs.writeFileSync(
+  path.join(dir, "large-0.83mb.docx"),
+  await Packer.toBuffer(largeDoc),
+);
+
 // 保留 PK 头，截断 ZIP 中央目录，制造可复现的损坏 docx。
 fs.writeFileSync(path.join(dir, "corrupted.docx"), buffer.subarray(0, 512));
 

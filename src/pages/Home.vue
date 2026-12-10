@@ -4,7 +4,7 @@ import { ensureIntlSegmenter, segmenterWorks, type SegmenterStatus } from "../en
 import { decodeMarkdown } from "../converters/markdown";
 import { decodeText } from "../converters/txt";
 import { getFileAdapter } from "../file";
-import { DOCX_FILTER, MARKDOWN_FILTER, TXT_FILTER } from "../file/filters";
+import { DOCX_CREATE_FILTER, DOCX_FILTER, MARKDOWN_FILTER, TXT_FILTER } from "../file/filters";
 import { newDocument, openBinaryDocument, openDocument } from "../stores/document";
 
 const appName = "跨平台文本编辑";
@@ -42,6 +42,18 @@ function openTxt(): Promise<void> {
     const opened = await (await getFileAdapter()).open({ filters: TXT_FILTER });
     if (!opened) return;
     openDocument(opened.handle, decodeText(opened.data));
+  });
+}
+
+function createDocx(): Promise<void> {
+  return run("新建", async () => {
+    const handle = await (
+      await getFileAdapter()
+    ).create({
+      suggestedName: "未命名.docx",
+      filters: DOCX_CREATE_FILTER,
+    });
+    if (handle) newDocument(handle);
   });
 }
 
@@ -101,6 +113,7 @@ onMounted(async () => {
       <button type="button" :disabled="busy" @click="openTxt">打开 txt</button>
       <button type="button" :disabled="busy" @click="createMarkdown">新建 Markdown</button>
       <button type="button" :disabled="busy" @click="openMarkdown">打开 Markdown</button>
+      <button type="button" :disabled="busy" @click="createDocx">新建 docx</button>
       <button type="button" :disabled="busy" @click="openDocx">打开 docx</button>
     </div>
     <p v-if="message" class="message">{{ message }}</p>
