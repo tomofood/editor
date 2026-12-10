@@ -172,7 +172,7 @@ editor/
 > - 编辑：`MarkdownEditor.vue` 复用 CodeMirror 6，编辑/预览切换，保存用 `encodeMarkdown`；首页新增“新建/打开 Markdown”，按 `.md`/`.markdown` 路由到该编辑器。
 > - 样例：`tests/samples/markdown/sample.md`（多级标题、列表、代码块、表格、图片引用）与 `logo.png`。
 > - 验证（Windows，Tauri dev + WebView2）：首页入口显示正常；注入 89 字符文档后编辑区加载 81 ms，追加中文/emoji 后 dirty 出现、字符数 89→97；预览中 `h1/h2/ul/pre code/table/th/td` 均存在；保存到应用数据目录后文件 141 字节，内容与编辑器一致，dirty 清除。截图见 `docs/notes/2026-12-10-us-004-*.png`。
-> - 说明：原生“保存/打开”文件对话框的完整人工点选未自动化，沿用 US-002 已验收的 dialog+fs 链路；本地相对图片在预览中暂不解析（需 asset protocol/文件作用域），待 US-013 处理图片导出时一并支持。
+> - 说明：原生“保存/打开”文件对话框的完整人工点选未自动化，沿用 US-002 已验收的 dialog+fs 链路；本地相对图片在预览中暂不解析。**承接项**：US-013 必须让含相对图片的 md 在预览中正常显示，方案与验收见 `docs/notes/2026-12-10-us-004-markdown.md`。
 
 > **US-003 notes（2026-12-10）**
 >

@@ -62,16 +62,23 @@ describe("DesktopFileAdapter", () => {
     });
   });
 
-  it("创建只选路径不写文件", async () => {
-    io.saveDialog.mockResolvedValue("C:\\docs\\新建.txt");
+  it("创建只选路径不写文件，并转发扩展名过滤", async () => {
+    io.saveDialog.mockResolvedValue("C:\\docs\\新建.md");
 
-    const handle = await adapter.create({ suggestedName: "新建.txt" });
+    const handle = await adapter.create({
+      suggestedName: "新建.md",
+      filters: [{ name: "Markdown", extensions: ["md", "markdown"] }],
+    });
 
     expect(io.writeFile).not.toHaveBeenCalled();
+    expect(io.saveDialog).toHaveBeenCalledWith({
+      defaultPath: "新建.md",
+      filters: [{ name: "Markdown", extensions: ["md", "markdown"] }],
+    });
     expect(handle).toEqual({
       kind: "path",
-      path: "C:\\docs\\新建.txt",
-      name: "新建.txt",
+      path: "C:\\docs\\新建.md",
+      name: "新建.md",
     });
   });
 
@@ -93,7 +100,10 @@ describe("DesktopFileAdapter", () => {
 
   it("保存时拒绝非桌面句柄", async () => {
     await expect(
-      adapter.save({ kind: "saf", uri: "content://x", name: "x", persisted: true }, new Uint8Array()),
+      adapter.save(
+        { kind: "saf", uri: "content://x", name: "x", persisted: true },
+        new Uint8Array(),
+      ),
     ).rejects.toMatchObject({ code: "unsupported" });
   });
 });

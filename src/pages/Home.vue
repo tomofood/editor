@@ -4,6 +4,7 @@ import { ensureIntlSegmenter, segmenterWorks, type SegmenterStatus } from "../en
 import { decodeMarkdown } from "../converters/markdown";
 import { decodeText } from "../converters/txt";
 import { getFileAdapter } from "../file";
+import { MARKDOWN_FILTER, TXT_FILTER } from "../file/filters";
 import { newDocument, openDocument } from "../stores/document";
 
 const appName = "跨平台文本编辑";
@@ -11,9 +12,6 @@ const segmenterStatus = ref<SegmenterStatus | "checking">("checking");
 const segmenterOk = ref(false);
 const busy = ref(false);
 const message = ref("");
-
-const TXT_FILTER = [{ name: "文本文件", extensions: ["txt"] }];
-const MARKDOWN_FILTER = [{ name: "Markdown", extensions: ["md", "markdown"] }];
 
 async function run(label: string, task: () => Promise<void>): Promise<void> {
   busy.value = true;
