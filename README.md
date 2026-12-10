@@ -17,6 +17,8 @@ US-005 docx 浏览完成：mammoth 1.13.1 解析中文、多级标题、列表�
 
 US-006 docx 基本编辑与保存完成：Tiptap 2.27.3（10 个包精确同版本）编辑，docx.js 导出；首次保存确认、往返测试、同一份 0.83 MB 样例的编辑态内存峰值已记录。
 
+US-007 xlsx 导入与浏览完成：ExcelJS 4.4.0 读取多 sheet/中文/公式/合并/样式，转 Univer 1.6.3 快照并以只读方式浏览；SUM/AVERAGE/IF 结果与 Excel 一致。样例见 `tests/samples/xlsx/`。
+
 Android 验证方式：**真机 + adb**（不使用模拟器）。
 
 ## 环境准备（Windows 开发机）

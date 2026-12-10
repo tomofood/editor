@@ -210,11 +210,21 @@ editor/
 > - 首次保存：点击保存弹出原生“复杂版式可能丢失”确认；自动化无法点击确认按钮，取消会中止保存，最终确认需人工。
 > - 内存（同一份 `large-0.83mb.docx`，888,782 B）：应用内预览 690 ms / 47,573,783 B；Tiptap 初始化 1,572 ms、峰值 50,734,060 B（+3.16 MB）；导出峰值 76,675,186 B（+24.06 MB）；Node 峰值工作集 105.8 MiB。详见 `docs/notes/2026-12-10-us-006-docx-编辑.md`。
 > - 限制：WPS 无修复提示需用户目视最终确认；US-006 无 Android 差异，未做真机验证。
+> - 承接：远程图片导出的错误文案在 US-014 统一为用户可读提示；Android 验证为临时豁免，真机恢复后补含图 docx 编辑往返抽查（见 `docs/notes/2026-12-10-us-006-docx-编辑.md`）。
 
 ### M3 Excel 能力
 
 **US-007 xlsx 导入与浏览**（priority 7）
 验收：ExcelJS 读取样例 xlsx（多 sheet、中文、公式、合并单元格、基本样式）转为 Univer 快照并正确显示；公式计算结果与 Excel 一致（抽样 SUM/AVERAGE/IF）；Typecheck 通过。
+
+> **US-007 notes（2026-12-10）**
+>
+> - Univer 固定 **1.6.3**（core/presets/preset-sheets-core）；功能包 21 个全部 1.6.3。`@univerjs/icons` / `icons-svg` 为官方独立版本 **1.50.0**，用户 2026-12-10 确认例外；`tests/univer-version.test.ts` 锁定。
+> - Univer preset 需要 React peer，用户 2026-12-10 确认采用 **React 18.3.1**；ExcelJS **4.4.0**；rxjs **7.8.2**。
+> - 实现：`src/converters/xlsx.ts`（ExcelJS → Univer 快照，含多 sheet/中文/公式/合并/基础样式）；`src/editors/SheetEditor.vue`（Univer zh-CN，只读 `setEditable(false)`）。
+> - 验证：解析 69–123 ms，渲染 37–137 ms；3 个 sheet 标签正常；Univer 计算结果 D3=50/D4=80/D5=90/D6=220/C7=4/D8=达标，统计 B2=220/B3=4/B4=达标；损坏 xlsx 与旧 .xls 均 1 ms 内给出中文提示；WPS 已实际打开样例。
+> - 渲染后 JS heap 约 209 MB；前端主包约 8.6 MB。
+> - 承接：US-008 编辑/保存与高级特性丢失提示；Android 真机恢复后补 xlsx 打开与公式渲染抽查，并在 US-014 双端走查前完成。详见 `docs/notes/2026-12-10-us-007-xlsx.md`。
 
 **US-008 xlsx 编辑与保存**（priority 8）
 验收：
@@ -246,6 +256,11 @@ editor/
 
 **US-014 异常路径与体验统一**（priority 13）
 验收：统一处理文件过大（>50MB 提示）、不支持的扩展名、读写失败、Android 授权失效四类异常，均有用户可读提示；所有编辑器未保存关闭统一拦截；首页可新建五种格式（txt/md/docx/xlsx/pptx）并打开对应编辑器，PDF 仅提供打开浏览入口；双端手动走查清单（§8）全部通过。
+
+> **US-014 notes（待办输入，2026-12-10）**
+>
+> - 承接 US-006：远程图片导出的错误提示统一为用户可读文案。
+> - Android 真机恢复后，先补一次含图 docx 的编辑往返抽查，再执行 §8 双端手动走查。
 
 ## 7. Agent 开发规范（红线）
 

@@ -4,7 +4,13 @@ import { ensureIntlSegmenter, segmenterWorks, type SegmenterStatus } from "../en
 import { decodeMarkdown } from "../converters/markdown";
 import { decodeText } from "../converters/txt";
 import { getFileAdapter } from "../file";
-import { DOCX_CREATE_FILTER, DOCX_FILTER, MARKDOWN_FILTER, TXT_FILTER } from "../file/filters";
+import {
+  DOCX_CREATE_FILTER,
+  DOCX_FILTER,
+  MARKDOWN_FILTER,
+  TXT_FILTER,
+  XLSX_FILTER,
+} from "../file/filters";
 import { newDocument, openBinaryDocument, openDocument } from "../stores/document";
 
 const appName = "跨平台文本编辑";
@@ -65,6 +71,14 @@ function openDocx(): Promise<void> {
   });
 }
 
+function openXlsx(): Promise<void> {
+  return run("打开", async () => {
+    const opened = await (await getFileAdapter()).open({ filters: XLSX_FILTER });
+    if (!opened) return;
+    openBinaryDocument(opened.handle, opened.data);
+  });
+}
+
 function createMarkdown(): Promise<void> {
   return run("新建", async () => {
     const handle = await (
@@ -115,6 +129,7 @@ onMounted(async () => {
       <button type="button" :disabled="busy" @click="openMarkdown">打开 Markdown</button>
       <button type="button" :disabled="busy" @click="createDocx">新建 docx</button>
       <button type="button" :disabled="busy" @click="openDocx">打开 docx</button>
+      <button type="button" :disabled="busy" @click="openXlsx">打开 xlsx</button>
     </div>
     <p v-if="message" class="message">{{ message }}</p>
   </main>
