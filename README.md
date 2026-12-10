@@ -102,7 +102,7 @@ docs/prd/                  PRD
 
 以下配置已入库，换机器时可复现：
 
-- **并发与缓存**：`src-tauri/gen/android/gradle.properties` 已提交 `org.gradle.workers.max=2`、`kotlin.incremental=false`（4 GB 机器避免 AAPT2 超时；Kotlin 增量缓存跨 C:/E: 盘会报 different roots）。
+- **并发与缓存**：`src-tauri/gen/android/gradle.properties` 已提交 `org.gradle.workers.max=2`、`org.gradle.caching=true`、`kotlin.incremental=false`（4 GB 机器避免 AAPT2 超时；Kotlin 增量缓存跨 C:/E: 盘会报 different roots）。configuration cache 使用模板默认的 `org.gradle.configuration-cache=true`。
 - **国内镜像**：仓库内 `docs/gradle/init.gradle` 为阿里云优先的 Gradle init 脚本。安装到本机：
   ```
   Copy-Item docs/gradle/init.gradle "$env:USERPROFILE\.gradle\init.gradle"
@@ -110,6 +110,21 @@ docs/prd/                  PRD
   该文件不随 Gradle 缓存分发，换机器需重新复制。
 - **Gradle 发行包缓存**：wrapper 使用 9.9.2。官方源下载超时时，可从腾讯镜像预下载 `gradle-9.9.2-bin.zip`，放到 `%USERPROFILE%\.gradle\wrapper\dists\gradle-9.9.2-bin\<hash>\` 后重试；该缓存仅存在于本机，不入库。
 - Maven 依赖由上面的 init 脚本走镜像；首次构建仍需联网。
+
+### Rust 编译缓存（sccache）
+
+4 GB 机器上建议安装 [sccache](https://github.com/mozilla/sccache)，Android debug APK 冷构建可明显加速（基准见 `docs/notes/2026-12-10-apk-构建加速.md`）：
+
+1. 将官方预编译 `sccache.exe` 放入 `%USERPROFILE%\.cargo\bin`。
+2. 设置用户环境变量后重开终端：
+   ```
+   RUSTC_WRAPPER=sccache
+   SCCACHE_DIR=E:\sccache
+   SCCACHE_CACHE_SIZE=30G
+   ```
+3. 用 `sccache --show-stats` 确认 `Cache hits (Rust)` 增长。
+
+`src-tauri/Cargo.toml` 的 `[profile.dev]` 固定 `debug = 1`（只保留行号级调试信息），兼顾构建速度与体积。
 
 ## 资源限制（4 GB 内存开发机）
 
