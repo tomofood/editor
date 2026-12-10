@@ -11,6 +11,8 @@ US-002 文件访问抽象层完成：`src/file/adapter.ts` 定义接口与错误
 
 US-003 txt 编辑完成：CodeMirror 6（精确版本锁定）、严格 UTF-8、新建/打开/保存/未保存提示；1MB 样例 Windows 34–246 ms、Android 真机 30 ms。样例见 `tests/samples/txt/`。
 
+US-004 Markdown 编辑与预览完成：CodeMirror 6 编辑 + markdown-it 15.0.3 预览，编辑/预览切换，标题、列表、代码块、表格渲染；保存源码与编辑内容一致。样例见 `tests/samples/markdown/`。
+
 Android 验证方式：**真机 + adb**（不使用模拟器）。
 
 ## 环境准备（Windows 开发机）

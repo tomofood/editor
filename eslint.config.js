@@ -43,6 +43,7 @@ export default tseslint.config(
         localStorage: "readonly",
         HTMLDivElement: "readonly",
         HTMLElement: "readonly",
+        MouseEvent: "readonly",
       },
     },
     rules: {

@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { onMounted, ref } from "vue";
 import { ensureIntlSegmenter, segmenterWorks, type SegmenterStatus } from "../env/capabilities";
+import { decodeMarkdown } from "../converters/markdown";
 import { decodeText } from "../converters/txt";
 import { getFileAdapter } from "../file";
 import { newDocument, openDocument } from "../stores/document";
@@ -12,6 +13,7 @@ const busy = ref(false);
 const message = ref("");
 
 const TXT_FILTER = [{ name: "文本文件", extensions: ["txt"] }];
+const MARKDOWN_FILTER = [{ name: "Markdown", extensions: ["md", "markdown"] }];
 
 async function run(label: string, task: () => Promise<void>): Promise<void> {
   busy.value = true;
@@ -27,7 +29,9 @@ async function run(label: string, task: () => Promise<void>): Promise<void> {
 
 function createTxt(): Promise<void> {
   return run("新建", async () => {
-    const handle = await (await getFileAdapter()).create({
+    const handle = await (
+      await getFileAdapter()
+    ).create({
       suggestedName: "未命名.txt",
       filters: TXT_FILTER,
     });
@@ -43,6 +47,26 @@ function openTxt(): Promise<void> {
   });
 }
 
+function createMarkdown(): Promise<void> {
+  return run("新建", async () => {
+    const handle = await (
+      await getFileAdapter()
+    ).create({
+      suggestedName: "未命名.md",
+      filters: MARKDOWN_FILTER,
+    });
+    if (handle) newDocument(handle);
+  });
+}
+
+function openMarkdown(): Promise<void> {
+  return run("打开", async () => {
+    const opened = await (await getFileAdapter()).open({ filters: MARKDOWN_FILTER });
+    if (!opened) return;
+    openDocument(opened.handle, decodeMarkdown(opened.data));
+  });
+}
+
 onMounted(async () => {
   segmenterStatus.value = await ensureIntlSegmenter();
   segmenterOk.value = segmenterWorks();
@@ -52,7 +76,7 @@ onMounted(async () => {
 <template>
   <main class="home">
     <h1>{{ appName }}</h1>
-    <p class="hint">本地文本编辑 · txt</p>
+    <p class="hint">本地文本编辑 · txt / Markdown</p>
 
     <dl class="checks">
       <dt>Intl.Segmenter</dt>
@@ -69,6 +93,8 @@ onMounted(async () => {
     <div class="actions">
       <button type="button" :disabled="busy" @click="createTxt">新建 txt</button>
       <button type="button" :disabled="busy" @click="openTxt">打开 txt</button>
+      <button type="button" :disabled="busy" @click="createMarkdown">新建 Markdown</button>
+      <button type="button" :disabled="busy" @click="openMarkdown">打开 Markdown</button>
     </div>
     <p v-if="message" class="message">{{ message }}</p>
   </main>
@@ -117,6 +143,7 @@ dd {
 }
 .actions {
   display: flex;
+  flex-wrap: wrap;
   justify-content: center;
   gap: 12px;
 }
