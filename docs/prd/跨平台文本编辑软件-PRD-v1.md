@@ -339,6 +339,15 @@ editor/
 > - Windows 6 行/10 动作；Android 6 行/10 动作，触控高 44px，窄屏动作换行。
 > - 截图：`2026-12-12-us-017-home-windows.png`、`...-android.png`。详见 `docs/notes/2026-12-12-us-017-home.md`。
 
+**US-018 txt / md 编辑区重设计**（priority 17）
+验收：居中窄栏、去外框、弱化行号、底部状态栏、Notion 风预览；双端通过。
+
+> **US-018 notes（2026-12-12，Windows 完成 / Android 待补）**
+>
+> - 顶栏改用 `PageHeader`，状态移入 `StatusLine`；txt 700px / md 720px 窄栏，CodeMirror 去边框、行号 opacity .55。
+> - Windows：txt 列宽 700、gutter .55、无边框；md 预览 720、h1 28px、表格正常。
+> - Android：真机无线调试在验证时掉线，截图待补；**US-018 暂不判定通过**。详见 `docs/notes/2026-12-12-us-018-txt-md.md`。
+
 ## 7. Agent 开发规范（红线）
 
 1. 严格按 US 顺序执行，一次只做一个故事；每个故事完成后：跑测试 → git commit（信息格式 `US-xxx: 标题`）→ 更新本文档 passes/notes。

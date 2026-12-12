@@ -6,6 +6,8 @@ import { onBackButtonPress } from "@tauri-apps/api/app";
 import { getCurrentWindow } from "@tauri-apps/api/window";
 import { ask } from "@tauri-apps/plugin-dialog";
 
+import PageHeader from "../components/PageHeader.vue";
+import StatusLine from "../components/StatusLine.vue";
 import { encodeMarkdown, renderMarkdown } from "../converters/markdown";
 import { getFileAdapter } from "../file";
 import { toUserMessage } from "../file/errors";
@@ -194,46 +196,47 @@ onUnmounted(() => {
 </script>
 
 <template>
-  <main class="editor-page">
-    <header>
-      <button type="button" class="text-button" @click="backToHome">返回</button>
-      <strong class="title">
-        <span v-if="documentState.dirty" class="dirty" title="未保存">●</span>
-        {{ documentState.name }}
-      </strong>
-      <div class="modes">
-        <button type="button" :class="{ active: mode === 'edit' }" @click="showEditor">编辑</button>
-        <button type="button" :class="{ active: mode === 'preview' }" @click="showPreview">
-          预览
-        </button>
-      </div>
-      <button type="button" :disabled="saving" @click="save">保存</button>
-    </header>
+  <main class="editor-page ui-enter">
+    <PageHeader :title="documentState.name" :dirty="documentState.dirty" @back="backToHome">
+      <template #actions>
+        <div class="ui-segmented" role="group" aria-label="模式">
+          <button type="button" :class="{ active: mode === 'edit' }" @click="showEditor">编辑</button>
+          <button type="button" :class="{ active: mode === 'preview' }" @click="showPreview">
+            预览
+          </button>
+        </div>
+        <button type="button" class="ui-text-btn" :disabled="saving" @click="save">保存</button>
+      </template>
+    </PageHeader>
 
-    <p class="meta">
-      {{ chars }} 字符
-      <span v-if="loadMs !== null"> · 加载 {{ loadMs }} ms</span>
-      <span v-if="status"> · {{ status }}</span>
-    </p>
-
-    <p v-if="mode === 'preview' && imageWarning" class="image-warning">
+    <p v-if="mode === 'preview' && imageWarning" class="ui-notice">
       {{ imageWarning }}
-      <button type="button" @click="chooseImageFolder">选择图片文件夹</button>
+      <button type="button" class="ui-text-btn" @click="chooseImageFolder">选择图片文件夹</button>
     </p>
 
-    <div class="body">
-      <div v-show="mode === 'edit'" ref="host" class="host"></div>
-      <!-- markdown-it 已设置 html:false，原始 HTML 会被转义 -->
-      <!-- eslint-disable vue/no-v-html -->
-      <div
-        v-show="mode === 'preview'"
-        ref="previewRef"
-        class="preview markdown-body"
-        @click="onPreviewClick"
-        v-html="previewHtml"
-      ></div>
-      <!-- eslint-enable vue/no-v-html -->
+    <div class="editor-body">
+      <div v-show="mode === 'edit'" class="editor-column">
+        <div ref="host" class="host"></div>
+      </div>
+
+      <div v-show="mode === 'preview'" class="preview-column">
+        <!-- markdown-it 已设置 html:false，原始 HTML 会被转义 -->
+        <!-- eslint-disable vue/no-v-html -->
+        <div
+          ref="previewRef"
+          class="preview markdown-body"
+          @click="onPreviewClick"
+          v-html="previewHtml"
+        ></div>
+        <!-- eslint-enable vue/no-v-html -->
+      </div>
     </div>
+
+    <StatusLine>
+      {{ chars }} 字符
+      <template v-if="loadMs !== null"> · 加载 {{ loadMs }} ms</template>
+      <template v-if="status"> · {{ status }}</template>
+    </StatusLine>
   </main>
 </template>
 
@@ -246,78 +249,19 @@ onUnmounted(() => {
   color: var(--ui-text);
   font-family: var(--font-sans);
 }
-header {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  padding: 10px 12px;
-  border-bottom: 1px solid var(--ui-border);
-}
-.title {
-  flex: 1;
-  overflow: hidden;
-  text-align: center;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-  font-size: 14px;
-  font-weight: 600;
-}
-.dirty {
-  margin-right: 4px;
-  color: var(--ui-danger);
-}
-.image-warning {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 12px;
-  margin: 0;
-  padding: 6px 12px;
-  font-size: 12px;
-  color: var(--ui-warning-text);
-  background: var(--ui-warning-bg);
-  border-bottom: 1px solid var(--ui-warning-border);
-}
-button {
-  padding: 6px 12px;
-  font-size: 13px;
-  cursor: pointer;
-}
-button:disabled {
-  cursor: default;
-  opacity: 0.6;
-}
-.text-button {
-  border: none;
-  background: transparent;
-  color: var(--ui-text);
-}
-.modes {
-  display: flex;
-}
-.modes button {
-  border: 1px solid var(--ui-border);
-  background: var(--ui-bg);
-  color: var(--ui-text);
-}
-.modes button + button {
-  border-left: none;
-}
-.modes button.active {
-  background: var(--ui-text);
-  border-color: var(--ui-text);
-  color: var(--ui-surface);
-}
-.meta {
-  margin: 0;
-  padding: 6px 12px;
-  font-size: 12px;
-  color: var(--ui-text-secondary);
-}
-.body {
+.editor-body {
   flex: 1;
   min-height: 0;
   display: flex;
+  justify-content: center;
+}
+.editor-column,
+.preview-column {
+  width: min(var(--content-max), 100%);
+  height: 100%;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
 }
 .host {
   flex: 1;
@@ -326,62 +270,86 @@ button:disabled {
 }
 .host :deep(.cm-editor) {
   height: 100%;
+  background: transparent;
+}
+.host :deep(.cm-editor.cm-focused) {
+  outline: none;
 }
 .host :deep(.cm-scroller) {
   overflow: auto;
+  padding: 56px 24px 96px;
+  font-family: var(--font-mono);
+  font-size: 15px;
+  line-height: 1.7;
+}
+.host :deep(.cm-gutters) {
+  border-right: none;
+  background: transparent;
+  color: var(--ui-text-tertiary);
+  opacity: 0.5;
+}
+.host :deep(.cm-lineNumbers .cm-gutterElement) {
+  min-width: 24px;
+}
+.host :deep(.cm-activeLine) {
+  background: #f7f7f5;
+}
+.host :deep(.cm-activeLineGutter) {
+  background: transparent;
+}
+.host :deep(.cm-selectionBackground) {
+  background: var(--ui-selection) !important;
 }
 .preview {
   flex: 1;
   min-height: 0;
   overflow: auto;
-  padding: 24px 32px 64px;
-  line-height: 1.65;
+  padding: 56px 24px 96px;
+  font-size: 16px;
+  line-height: 1.7;
 }
 .markdown-body :deep(h1),
 .markdown-body :deep(h2),
 .markdown-body :deep(h3),
 .markdown-body :deep(h4) {
-  margin: 1.2em 0 0.6em;
+  margin: 1.4em 0 0.6em;
   font-weight: 600;
-  line-height: 1.25;
+  line-height: 1.3;
 }
 .markdown-body :deep(h1) {
-  font-size: 26px;
-  border-bottom: 1px solid var(--ui-border-strong);
-  padding-bottom: 0.3em;
+  margin-top: 0;
+  font-size: 28px;
 }
 .markdown-body :deep(h2) {
-  font-size: 21px;
-  border-bottom: 1px solid var(--ui-border-strong);
-  padding-bottom: 0.3em;
+  font-size: 22px;
 }
 .markdown-body :deep(h3) {
-  font-size: 17px;
+  font-size: 18px;
 }
 .markdown-body :deep(p) {
-  margin: 0.6em 0;
+  margin: 0.7em 0;
 }
 .markdown-body :deep(ul),
 .markdown-body :deep(ol) {
-  margin: 0.6em 0;
-  padding-left: 2em;
+  margin: 0.7em 0;
+  padding-left: 1.6em;
 }
 .markdown-body :deep(li) {
   margin: 0.2em 0;
 }
 .markdown-body :deep(code) {
   padding: 0.15em 0.35em;
-  font-family: "Cascadia Code", Consolas, "Courier New", monospace;
-  font-size: 0.9em;
-  background: var(--ui-hover);
-  border-radius: 4px;
+  font-family: var(--font-mono);
+  font-size: 0.88em;
+  background: #f7f7f5;
+  border-radius: 3px;
 }
 .markdown-body :deep(pre) {
-  margin: 0.8em 0;
+  margin: 0.9em 0;
   padding: 12px 16px;
   overflow: auto;
-  background: var(--ui-bg);
-  border-radius: 6px;
+  background: #f7f7f5;
+  border-radius: var(--radius-sm);
 }
 .markdown-body :deep(pre code) {
   padding: 0;
@@ -389,34 +357,45 @@ button:disabled {
   font-size: 13px;
 }
 .markdown-body :deep(table) {
-  margin: 0.8em 0;
+  margin: 0.9em 0;
   border-collapse: collapse;
+  width: 100%;
 }
 .markdown-body :deep(th),
 .markdown-body :deep(td) {
   border: 1px solid var(--ui-border);
   padding: 6px 12px;
+  text-align: left;
 }
 .markdown-body :deep(th) {
   background: var(--ui-bg);
   font-weight: 600;
 }
 .markdown-body :deep(blockquote) {
-  margin: 0.8em 0;
+  margin: 0.9em 0;
   padding: 0 1em;
   color: var(--ui-text-secondary);
-  border-left: 3px solid var(--ui-border);
+  border-left: 3px solid var(--ui-border-strong);
 }
 .markdown-body :deep(img) {
   max-width: 100%;
+  border-radius: 2px;
 }
 .markdown-body :deep(a) {
-  color: var(--ui-text);
-  text-decoration: none;
+  color: inherit;
+  text-decoration: underline;
+  text-decoration-color: var(--ui-border-strong);
+  text-underline-offset: 2px;
 }
 .markdown-body :deep(hr) {
-  margin: 1.4em 0;
+  margin: 1.6em 0;
   border: none;
-  border-top: 1px solid var(--ui-border-strong);
+  border-top: 1px solid var(--ui-border);
+}
+@media (max-width: 600px) {
+  .host :deep(.cm-scroller),
+  .preview {
+    padding: 32px 16px 72px;
+  }
 }
 </style>

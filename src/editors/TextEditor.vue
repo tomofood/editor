@@ -6,6 +6,8 @@ import { onBackButtonPress } from "@tauri-apps/api/app";
 import { getCurrentWindow } from "@tauri-apps/api/window";
 import { ask } from "@tauri-apps/plugin-dialog";
 
+import PageHeader from "../components/PageHeader.vue";
+import StatusLine from "../components/StatusLine.vue";
 import { encodeText } from "../converters/txt";
 import { getFileAdapter } from "../file";
 import { toUserMessage } from "../file/errors";
@@ -107,23 +109,24 @@ onUnmounted(() => {
 </script>
 
 <template>
-  <main class="editor-page">
-    <header>
-      <button type="button" class="text-button" @click="backToHome">返回</button>
-      <strong class="title">
-        <span v-if="documentState.dirty" class="dirty" title="未保存">●</span>
-        {{ documentState.name }}
-      </strong>
-      <button type="button" :disabled="saving" @click="save">保存</button>
-    </header>
+  <main class="editor-page ui-enter">
+    <PageHeader :title="documentState.name" :dirty="documentState.dirty" @back="backToHome">
+      <template #actions>
+        <button type="button" class="ui-text-btn" :disabled="saving" @click="save">保存</button>
+      </template>
+    </PageHeader>
 
-    <p class="meta">
+    <div class="editor-body">
+      <div class="editor-column">
+        <div ref="host" class="host"></div>
+      </div>
+    </div>
+
+    <StatusLine>
       {{ chars }} 字符
-      <span v-if="loadMs !== null"> · 加载 {{ loadMs }} ms</span>
-      <span v-if="status"> · {{ status }}</span>
-    </p>
-
-    <div ref="host" class="host"></div>
+      <template v-if="loadMs !== null"> · 加载 {{ loadMs }} ms</template>
+      <template v-if="status"> · {{ status }}</template>
+    </StatusLine>
   </main>
 </template>
 
@@ -136,55 +139,59 @@ onUnmounted(() => {
   color: var(--ui-text);
   font-family: var(--font-sans);
 }
-header {
+.editor-body {
+  flex: 1;
+  min-height: 0;
   display: flex;
-  align-items: center;
-  gap: 12px;
-  padding: 10px 12px;
-  border-bottom: 1px solid var(--ui-border);
+  justify-content: center;
 }
-.title {
-  flex: 1;
-  overflow: hidden;
-  text-align: center;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-  font-size: 14px;
-  font-weight: 600;
-}
-.dirty {
-  margin-right: 4px;
-  color: var(--ui-danger);
-}
-button {
-  padding: 6px 12px;
-  font-size: 13px;
-  cursor: pointer;
-}
-button:disabled {
-  cursor: default;
-  opacity: 0.6;
-}
-.text-button {
-  border: none;
-  background: transparent;
-  color: var(--ui-text);
-}
-.meta {
-  margin: 0;
-  padding: 6px 12px;
-  font-size: 12px;
-  color: var(--ui-text-secondary);
-}
-.host {
-  flex: 1;
+.editor-column {
+  width: min(var(--editor-max), 100%);
+  height: 100%;
   min-height: 0;
   overflow: hidden;
 }
+.host {
+  height: 100%;
+}
 .host :deep(.cm-editor) {
   height: 100%;
+  background: transparent;
+}
+.host :deep(.cm-editor.cm-focused) {
+  outline: none;
 }
 .host :deep(.cm-scroller) {
   overflow: auto;
+  padding: 56px 24px 96px;
+  font-family: var(--font-sans);
+  font-size: 16px;
+  line-height: 1.7;
+}
+.host :deep(.cm-content) {
+  caret-color: var(--ui-text);
+}
+.host :deep(.cm-gutters) {
+  border-right: none;
+  background: transparent;
+  color: var(--ui-text-tertiary);
+  opacity: 0.55;
+}
+.host :deep(.cm-lineNumbers .cm-gutterElement) {
+  min-width: 24px;
+}
+.host :deep(.cm-activeLine) {
+  background: #f7f7f5;
+}
+.host :deep(.cm-activeLineGutter) {
+  background: transparent;
+}
+.host :deep(.cm-selectionBackground) {
+  background: var(--ui-selection) !important;
+}
+@media (max-width: 600px) {
+  .host :deep(.cm-scroller) {
+    padding: 32px 16px 72px;
+  }
 }
 </style>
