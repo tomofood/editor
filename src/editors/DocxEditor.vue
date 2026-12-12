@@ -275,21 +275,16 @@ onUnmounted(() => {
   display: flex;
   flex-direction: column;
   height: 100vh;
-  background: #ffffff;
-  color: #1f2328;
-  font-family:
-    system-ui,
-    -apple-system,
-    "Segoe UI",
-    "Microsoft YaHei",
-    sans-serif;
+  background: var(--ui-bg);
+  color: var(--ui-text);
+  font-family: var(--font-sans);
 }
 header {
   display: flex;
   align-items: center;
   gap: 12px;
   padding: 10px 12px;
-  border-bottom: 1px solid #d0d7de;
+  border-bottom: 1px solid var(--ui-border);
 }
 .title {
   flex: 1;
@@ -302,7 +297,7 @@ header {
 }
 .dirty {
   margin-right: 4px;
-  color: #cf222e;
+  color: var(--ui-danger);
 }
 button {
   padding: 6px 12px;
@@ -316,29 +311,29 @@ button:disabled {
 .text-button {
   border: none;
   background: transparent;
-  color: #0969da;
+  color: var(--ui-text);
 }
 .modes {
   display: flex;
 }
 .modes button {
-  border: 1px solid #d0d7de;
-  background: #f6f8fa;
-  color: #24292f;
+  border: 1px solid var(--ui-border);
+  background: var(--ui-bg);
+  color: var(--ui-text);
 }
 .modes button + button {
   border-left: none;
 }
 .modes button.active {
-  background: #0969da;
-  border-color: #0969da;
-  color: #ffffff;
+  background: var(--ui-text);
+  border-color: var(--ui-text);
+  color: var(--ui-surface);
 }
 .meta {
   margin: 0;
   padding: 6px 12px;
   font-size: 12px;
-  color: #656d76;
+  color: var(--ui-text-secondary);
 }
 .state {
   flex: 1;
@@ -347,11 +342,11 @@ button:disabled {
   align-items: center;
   justify-content: center;
   gap: 16px;
-  color: #656d76;
+  color: var(--ui-text-secondary);
   font-size: 14px;
 }
 .state.error {
-  color: #cf222e;
+  color: var(--ui-danger);
 }
 .state.error p {
   max-width: 560px;
@@ -426,12 +421,12 @@ button:disabled {
 .docx-body :deep(td),
 .editor-host :deep(th),
 .editor-host :deep(td) {
-  border: 1px solid #d0d7de;
+  border: 1px solid var(--ui-border);
   padding: 6px 12px;
 }
 .docx-body :deep(th),
 .editor-host :deep(th) {
-  background: #f6f8fa;
+  background: var(--ui-bg);
   font-weight: 600;
 }
 .docx-body :deep(img),
@@ -441,7 +436,7 @@ button:disabled {
 }
 .docx-body :deep(a),
 .editor-host :deep(a) {
-  color: #0969da;
+  color: var(--ui-text);
   text-decoration: none;
 }
 </style>

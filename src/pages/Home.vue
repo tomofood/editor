@@ -188,13 +188,8 @@ onMounted(async () => {
   margin: 0 auto;
   padding: 48px 24px;
   text-align: center;
-  font-family:
-    system-ui,
-    -apple-system,
-    "Segoe UI",
-    "Microsoft YaHei",
-    sans-serif;
-  color: #1f2328;
+  font-family: var(--font-sans);
+  color: var(--ui-text);
 }
 h1 {
   font-size: 28px;
@@ -202,7 +197,7 @@ h1 {
   margin: 0 0 12px;
 }
 .hint {
-  color: #656d76;
+  color: var(--ui-text-secondary);
   margin: 0 0 32px;
 }
 .checks {
@@ -211,7 +206,7 @@ h1 {
   gap: 12px;
   margin: 0 0 36px;
   font-size: 13px;
-  color: #656d76;
+  color: var(--ui-text-secondary);
 }
 dt {
   font-weight: 600;
@@ -221,7 +216,7 @@ dd {
 }
 .sep {
   margin: 0 6px;
-  color: #d0d7de;
+  color: var(--ui-border);
 }
 .actions {
   display: flex;
@@ -242,7 +237,7 @@ dd {
 .message {
   margin-top: 20px;
   font-size: 13px;
-  color: #cf222e;
+  color: var(--ui-danger);
   word-break: break-all;
 }
 </style>

@@ -132,22 +132,17 @@ onUnmounted(() => {
   display: flex;
   flex-direction: column;
   height: 100vh;
-  background: #f6f8fa;
-  color: #1f2328;
-  font-family:
-    system-ui,
-    -apple-system,
-    "Segoe UI",
-    "Microsoft YaHei",
-    sans-serif;
+  background: var(--ui-bg);
+  color: var(--ui-text);
+  font-family: var(--font-sans);
 }
 header {
   display: flex;
   align-items: center;
   gap: 12px;
   padding: 10px 12px;
-  background: #ffffff;
-  border-bottom: 1px solid #d0d7de;
+  background: var(--ui-surface);
+  border-bottom: 1px solid var(--ui-border);
 }
 .title {
   flex: 1;
@@ -161,9 +156,9 @@ header {
 .badge {
   padding: 2px 8px;
   font-size: 12px;
-  color: #9a6700;
-  background: #fff8c5;
-  border: 1px solid #d4a72c;
+  color: var(--ui-warning-text);
+  background: var(--ui-warning-bg);
+  border: 1px solid var(--ui-warning-border);
   border-radius: 999px;
   white-space: nowrap;
 }
@@ -179,22 +174,22 @@ button:disabled {
 .text-button {
   border: none;
   background: transparent;
-  color: #0969da;
+  color: var(--ui-text);
 }
 .meta {
   margin: 0;
   padding: 6px 12px;
   font-size: 12px;
-  color: #656d76;
-  background: #ffffff;
+  color: var(--ui-text-secondary);
+  background: var(--ui-surface);
 }
 .notice {
   margin: 0;
   padding: 8px 12px;
   font-size: 12px;
-  color: #9a6700;
-  background: #fff8c5;
-  border-bottom: 1px solid #d4a72c;
+  color: var(--ui-warning-text);
+  background: var(--ui-warning-bg);
+  border-bottom: 1px solid var(--ui-warning-border);
 }
 .toolbar {
   display: flex;
@@ -202,14 +197,14 @@ button:disabled {
   justify-content: center;
   gap: 12px;
   padding: 8px 12px;
-  background: #ffffff;
-  border-bottom: 1px solid #d0d7de;
+  background: var(--ui-surface);
+  border-bottom: 1px solid var(--ui-border);
 }
 .page-indicator {
   min-width: 64px;
   text-align: center;
   font-size: 13px;
-  color: #656d76;
+  color: var(--ui-text-secondary);
 }
 .slide {
   flex: 1;
@@ -218,7 +213,7 @@ button:disabled {
   margin: 16px auto 24px;
   width: min(860px, calc(100% - 32px));
   padding: 40px 56px 56px;
-  background: #ffffff;
+  background: var(--ui-surface);
   box-shadow: 0 1px 6px rgb(31 35 40 / 12%);
   border-radius: 4px;
   line-height: 1.7;
@@ -248,25 +243,25 @@ button:disabled {
 .block-image img {
   max-width: 100%;
   height: auto;
-  border: 1px solid #d0d7de;
+  border: 1px solid var(--ui-border);
 }
 .block-image figcaption {
   margin-top: 6px;
   font-size: 12px;
-  color: #656d76;
+  color: var(--ui-text-secondary);
 }
 .empty-page {
   margin: 0;
-  color: #656d76;
+  color: var(--ui-text-secondary);
   font-size: 14px;
 }
 .warnings {
   margin: 0;
   padding: 8px 12px;
   font-size: 12px;
-  color: #9a6700;
-  background: #fff8c5;
-  border-top: 1px solid #d4a72c;
+  color: var(--ui-warning-text);
+  background: var(--ui-warning-bg);
+  border-top: 1px solid var(--ui-warning-border);
 }
 .state {
   flex: 1;
@@ -275,11 +270,11 @@ button:disabled {
   align-items: center;
   justify-content: center;
   gap: 16px;
-  color: #656d76;
+  color: var(--ui-text-secondary);
   font-size: 14px;
 }
 .state.error {
-  color: #cf222e;
+  color: var(--ui-danger);
 }
 .state.error p {
   max-width: 560px;

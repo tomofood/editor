@@ -1,5 +1,7 @@
 import { createApp } from "vue";
 import App from "./App.vue";
+import "./styles/tokens.css";
+import "./styles/base.css";
 import { ensureIntlSegmenter } from "./env/capabilities";
 
 async function bootstrap(): Promise<void> {

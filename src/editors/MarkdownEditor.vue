@@ -242,21 +242,16 @@ onUnmounted(() => {
   display: flex;
   flex-direction: column;
   height: 100vh;
-  background: #ffffff;
-  color: #1f2328;
-  font-family:
-    system-ui,
-    -apple-system,
-    "Segoe UI",
-    "Microsoft YaHei",
-    sans-serif;
+  background: var(--ui-bg);
+  color: var(--ui-text);
+  font-family: var(--font-sans);
 }
 header {
   display: flex;
   align-items: center;
   gap: 12px;
   padding: 10px 12px;
-  border-bottom: 1px solid #d0d7de;
+  border-bottom: 1px solid var(--ui-border);
 }
 .title {
   flex: 1;
@@ -269,7 +264,7 @@ header {
 }
 .dirty {
   margin-right: 4px;
-  color: #cf222e;
+  color: var(--ui-danger);
 }
 .image-warning {
   display: flex;
@@ -279,9 +274,9 @@ header {
   margin: 0;
   padding: 6px 12px;
   font-size: 12px;
-  color: #9a6700;
-  background: #fff8c5;
-  border-bottom: 1px solid #d4a72c;
+  color: var(--ui-warning-text);
+  background: var(--ui-warning-bg);
+  border-bottom: 1px solid var(--ui-warning-border);
 }
 button {
   padding: 6px 12px;
@@ -295,29 +290,29 @@ button:disabled {
 .text-button {
   border: none;
   background: transparent;
-  color: #0969da;
+  color: var(--ui-text);
 }
 .modes {
   display: flex;
 }
 .modes button {
-  border: 1px solid #d0d7de;
-  background: #f6f8fa;
-  color: #24292f;
+  border: 1px solid var(--ui-border);
+  background: var(--ui-bg);
+  color: var(--ui-text);
 }
 .modes button + button {
   border-left: none;
 }
 .modes button.active {
-  background: #0969da;
-  border-color: #0969da;
-  color: #ffffff;
+  background: var(--ui-text);
+  border-color: var(--ui-text);
+  color: var(--ui-surface);
 }
 .meta {
   margin: 0;
   padding: 6px 12px;
   font-size: 12px;
-  color: #656d76;
+  color: var(--ui-text-secondary);
 }
 .body {
   flex: 1;
@@ -352,12 +347,12 @@ button:disabled {
 }
 .markdown-body :deep(h1) {
   font-size: 26px;
-  border-bottom: 1px solid #d8dee4;
+  border-bottom: 1px solid var(--ui-border-strong);
   padding-bottom: 0.3em;
 }
 .markdown-body :deep(h2) {
   font-size: 21px;
-  border-bottom: 1px solid #d8dee4;
+  border-bottom: 1px solid var(--ui-border-strong);
   padding-bottom: 0.3em;
 }
 .markdown-body :deep(h3) {
@@ -378,14 +373,14 @@ button:disabled {
   padding: 0.15em 0.35em;
   font-family: "Cascadia Code", Consolas, "Courier New", monospace;
   font-size: 0.9em;
-  background: #f2f4f6;
+  background: var(--ui-hover);
   border-radius: 4px;
 }
 .markdown-body :deep(pre) {
   margin: 0.8em 0;
   padding: 12px 16px;
   overflow: auto;
-  background: #f6f8fa;
+  background: var(--ui-bg);
   border-radius: 6px;
 }
 .markdown-body :deep(pre code) {
@@ -399,29 +394,29 @@ button:disabled {
 }
 .markdown-body :deep(th),
 .markdown-body :deep(td) {
-  border: 1px solid #d0d7de;
+  border: 1px solid var(--ui-border);
   padding: 6px 12px;
 }
 .markdown-body :deep(th) {
-  background: #f6f8fa;
+  background: var(--ui-bg);
   font-weight: 600;
 }
 .markdown-body :deep(blockquote) {
   margin: 0.8em 0;
   padding: 0 1em;
-  color: #656d76;
-  border-left: 3px solid #d0d7de;
+  color: var(--ui-text-secondary);
+  border-left: 3px solid var(--ui-border);
 }
 .markdown-body :deep(img) {
   max-width: 100%;
 }
 .markdown-body :deep(a) {
-  color: #0969da;
+  color: var(--ui-text);
   text-decoration: none;
 }
 .markdown-body :deep(hr) {
   margin: 1.4em 0;
   border: none;
-  border-top: 1px solid #d8dee4;
+  border-top: 1px solid var(--ui-border-strong);
 }
 </style>

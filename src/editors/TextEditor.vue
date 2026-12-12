@@ -132,21 +132,16 @@ onUnmounted(() => {
   display: flex;
   flex-direction: column;
   height: 100vh;
-  background: #ffffff;
-  color: #1f2328;
-  font-family:
-    system-ui,
-    -apple-system,
-    "Segoe UI",
-    "Microsoft YaHei",
-    sans-serif;
+  background: var(--ui-bg);
+  color: var(--ui-text);
+  font-family: var(--font-sans);
 }
 header {
   display: flex;
   align-items: center;
   gap: 12px;
   padding: 10px 12px;
-  border-bottom: 1px solid #d0d7de;
+  border-bottom: 1px solid var(--ui-border);
 }
 .title {
   flex: 1;
@@ -159,7 +154,7 @@ header {
 }
 .dirty {
   margin-right: 4px;
-  color: #cf222e;
+  color: var(--ui-danger);
 }
 button {
   padding: 6px 12px;
@@ -173,13 +168,13 @@ button:disabled {
 .text-button {
   border: none;
   background: transparent;
-  color: #0969da;
+  color: var(--ui-text);
 }
 .meta {
   margin: 0;
   padding: 6px 12px;
   font-size: 12px;
-  color: #656d76;
+  color: var(--ui-text-secondary);
 }
 .host {
   flex: 1;
