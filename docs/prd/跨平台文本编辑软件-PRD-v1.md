@@ -238,13 +238,23 @@ editor/
 > - ExcelJS 4.4.0 无图表/透视表 API（`WorksheetProtection.pivotTables` 仅为保护开关，chartsheet 被忽略）。用户 2026-12-10 确认改用 **JSZip 3.10.2** 检查 `xl/charts`、`xl/pivotTables`、`xl/pivotCache`、`xl/slicers`、`xl/media` 等 OOXML 部件；导入即显示“将丢失”警告，保存前再次确认。
 > - 编辑：Univer 快照 → `exportXlsx` → ExcelJS Workbook；新建空白 xlsx 走 `createEmptyWorkbook`；首页新增“新建 xlsx”。
 > - 往返：sample.xlsx 改 B3=11 → D3=55、D6=225；合并/表头样式保留；`roundtrip-output.xlsx` 与 `new-blank-output.xlsx` 均由 WPS 12.1.0.20305 实际打开。
-> - 内存（同一份 sample.xlsx）：US-007 纯浏览 209 MB；US-008 只读（含 toolbar/formulaBar）325.7 MB；编辑 327.8 MB（+2.1 MB）；修改后 330.1 MB。绝对差主要来自编辑 UI，而非工作簿数据。
-> - 限制：Android 未验证；WPS 无修复提示需人工目视；未保存关闭拦截留到 US-014；条件格式/数据验证/批注/宏等“等”项未逐一检测。详见 `docs/notes/2026-12-10-us-008-xlsx.md`。
+> - 内存（同一份 sample.xlsx）：US-007 纯浏览 209 MB；US-008 只读（含 toolbar/formulaBar）325.7 MB；编辑 327.8 MB（+2.1 MB）；修改后 330.1 MB。**结论基于两口径对照推断**：页内 `performance.memory.usedJSHeapSize` 与 CDP `Runtime.getHeapUsage.usedSize` 同时采样、趋势一致，才判定增量来自编辑 UI 而非工作簿数据；单一口径不足以区分。
+> - 高级特性检测范围（明确边界）：**已覆盖四类** —— 图表（`xl/charts`、`xl/chartsheets`）、透视表（`xl/pivotTables`、`xl/pivotCache`）、切片器（`xl/slicers`、`xl/slicerCaches`）、图片（`xl/media`）。**已知不检测**：条件格式、数据验证、批注、宏（VBA），以及图表/透视表之外的其它 OOXML 扩展；这些特性保存后同样可能丢失，当前不会提示，US-014 走查时按已知限制记录，不视为回归。
+> - 限制：Android 未验证；WPS 无修复提示需人工目视；未保存关闭拦截留到 US-014。详见 `docs/notes/2026-12-10-us-008-xlsx.md`。
 
 ### M4 PDF 与 PPT
 
 **US-009 PDF 浏览**（priority 9）
 验收：pdfjs-dist 渲染多页中文 PDF，支持翻页/缩放；加密或损坏文件给出明确提示；Android 端验证通过；Typecheck 通过。
+
+> **US-009 notes（2026-12-10）**
+>
+> - `pdfjs-dist` 精确 **6.5.438**，使用 **legacy 构建**（主构建依赖 `Promise.try`，legacy 兼容 Node/Vitest 与较旧 Android WebView）。worker 通过 `pdf.worker.min.mjs?url` 由 Vite 输出独立 asset，不硬编码路径。
+> - build 产物验证：`dist/assets/pdf.worker.min-B5Yc7dP4.mjs`（1.3 MB），preview 下直接请求 200/text/javascript，CDP 出现 worker target，渲染“第 1/3 页”成功，无 5173 请求。
+> - 样例：Edge 134 `--print-to-pdf` 生成 3 页中文 PDF（字体内嵌）；pypdf 生成 RC4-128 加密文件；截断并破坏 startxref 生成损坏文件。工具仅用于造夹具，PDF 已提交。
+> - Windows：加载 676 ms、渲染 214 ms；翻页/页码跳转/缩放 50%–300% 正常；加密与损坏文案明确。
+> - Android 真机：HONOR MTN-AN00，Android 16（SDK 36），WebView Chrome 138；3 页渲染、翻页、缩放正常，worker 从 `tauri.localhost` 加载；加密/损坏提示一致。
+> - 限制：无文本选择层/搜索/连续滚动；加密仅提示不支持密码输入；>50MB 提示留 US-014；Android 仅验证 debug dev 构建，release APK 内嵌 worker 未单独验证。详见 `docs/notes/2026-12-10-us-009-pdf-浏览.md`。
 
 **US-010 PDF 新建**（已取消，2026-12-09 用户确认）
 本故事取消，编号保留不复用，agent 跳过，不得实现任何 PDF 生成能力。
@@ -268,6 +278,7 @@ editor/
 > **US-014 notes（待办输入，2026-12-10）**
 >
 > - 承接 US-006：远程图片导出的错误提示统一为用户可读文案。
+> - 承接 US-008：**待评估**——浏览/编辑模式分离（只读态不加载 toolbar/formulaBar），US-008 实测只读态比 US-007 纯浏览多约 116 MB，若分离可省下这部分常驻内存；代价是切换时需重建 Univer、撤销栈丢失，需在 US-014 统一评估是否实施，不在 US-008 内改。
 > - Android 真机恢复后，先补一次含图 docx 的编辑往返抽查，再执行 §8 双端手动走查。
 
 ## 7. Agent 开发规范（红线）

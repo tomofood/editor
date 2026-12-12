@@ -4,6 +4,7 @@ import {
   DOCX_CREATE_FILTER,
   DOCX_FILTER,
   MARKDOWN_FILTER,
+  PDF_FILTER,
   TXT_FILTER,
   XLSX_CREATE_FILTER,
   XLSX_FILTER,
@@ -26,5 +27,9 @@ describe("文件对话框过滤", () => {
   it("打开 xlsx 同时允许 .xls，新建只允许 .xlsx", () => {
     expect(XLSX_FILTER).toEqual([{ name: "Excel 工作簿", extensions: ["xlsx", "xls"] }]);
     expect(XLSX_CREATE_FILTER).toEqual([{ name: "Excel 工作簿", extensions: ["xlsx"] }]);
+  });
+
+  it("PDF 只允许 .pdf", () => {
+    expect(PDF_FILTER).toEqual([{ name: "PDF 文档", extensions: ["pdf"] }]);
   });
 });

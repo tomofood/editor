@@ -1,0 +1,51 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <title>US-009 PDF 样例</title>
+    <style>
+      @page { size: A4; margin: 18mm; }
+      body { font-family: "Microsoft YaHei", "SimSun", serif; font-size: 14px; line-height: 1.8; color: #1f2328; }
+      h1 { font-size: 24px; }
+      h2 { font-size: 18px; margin-top: 20px; }
+      table { border-collapse: collapse; width: 100%; }
+      th, td { border: 1px solid #888; padding: 6px 10px; }
+      .page { page-break-after: always; }
+      .page:last-child { page-break-after: auto; }
+    </style>
+  </head>
+  <body>
+    <section class="page">
+      <h1>US-009 PDF 浏览样例（第 1 页）</h1>
+      <p>本文件用于验证 pdfjs-dist 的多页中文渲染、翻页与缩放。字体由 Chromium 打印时内嵌，不依赖系统字体。</p>
+      <p>中文段落：跨平台的文本编辑软件需要在 Windows 与 Android 上保持一致的文件访问行为，PDF 仅提供浏览能力，不提供新建或生成能力。</p>
+      <h2>列表</h2>
+      <ul>
+        <li>翻页：上一页 / 下一页 / 页码跳转</li>
+        <li>缩放：0.5 倍到 3 倍</li>
+        <li>错误：加密文件与损坏文件需给出明确提示</li>
+      </ul>
+    </section>
+    <section class="page">
+      <h1>第 2 页：表格与公式</h1>
+      <table>
+        <thead>
+          <tr><th>名称</th><th>数量</th><th>单价</th><th>金额</th></tr>
+        </thead>
+        <tbody>
+          <tr><td>苹果</td><td>10</td><td>5</td><td>50</td></tr>
+          <tr><td>香蕉</td><td>20</td><td>4</td><td>80</td></tr>
+          <tr><td>橙子</td><td>30</td><td>3</td><td>90</td></tr>
+          <tr><td>合计</td><td></td><td></td><td>220</td></tr>
+        </tbody>
+      </table>
+      <p>本页用于确认表格边框、表头与数字在 canvas 中的渲染清晰度。</p>
+    </section>
+    <section class="page">
+      <h1>第 3 页：长文本与标点</h1>
+      <p>“引号”、‘单引号’、破折号——省略号……以及英文 mixed text 12345，用于检查字形与排版。</p>
+      <p>页面渲染采用 canvas，不提供文本选择层；如需复制文本，属于后续可选增强，不在 US-009 验收范围。</p>
+      <p>结束标记：US-009-END</p>
+    </section>
+  </body>
+</html>

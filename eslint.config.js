@@ -42,8 +42,11 @@ export default tseslint.config(
         requestAnimationFrame: "readonly",
         localStorage: "readonly",
         HTMLDivElement: "readonly",
+        HTMLCanvasElement: "readonly",
+        HTMLInputElement: "readonly",
         HTMLElement: "readonly",
         MouseEvent: "readonly",
+        Event: "readonly",
       },
     },
     rules: {

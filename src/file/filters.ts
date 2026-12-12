@@ -15,3 +15,6 @@ export const XLSX_FILTER: FileFilter[] = [{ name: "Excel 工作簿", extensions:
 
 // 新建只允许 .xlsx，避免把 xlsx 二进制写成 .xls。
 export const XLSX_CREATE_FILTER: FileFilter[] = [{ name: "Excel 工作簿", extensions: ["xlsx"] }];
+
+// PDF 仅浏览，不提供新建。
+export const PDF_FILTER: FileFilter[] = [{ name: "PDF 文档", extensions: ["pdf"] }];

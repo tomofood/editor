@@ -21,6 +21,8 @@ US-007 xlsx 导入与浏览完成：ExcelJS 4.4.0 读取多 sheet/中文/公式/
 
 US-008 xlsx 编辑与保存完成：Univer 编辑 + ExcelJS 导出，新建空白 xlsx、往返保存、WPS 实开；图表/透视表等高级特性用 JSZip 检测并在导入/保存时提示将丢失。
 
+US-009 PDF 浏览完成：pdfjs-dist 6.5.438（legacy）渲染多页中文 PDF，翻页/页码跳转/缩放；worker 作为独立 asset 在 build 产物中验证；加密/损坏文件提示明确；Windows 与 Android 真机（HONOR MTN-AN00 / Android 16）均通过。样例见 `tests/samples/pdf/`。
+
 Android 验证方式：**真机 + adb**（不使用模拟器）。
 
 ## 环境准备（Windows 开发机）
