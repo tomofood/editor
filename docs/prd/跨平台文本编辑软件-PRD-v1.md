@@ -210,7 +210,7 @@ editor/
 > - 往返：自动化 3 项通过（含改字导出再解析）；应用内导出 10,720 B 的 `roundtrip-output.docx`，mammoth 再解析修改/表格/图片均在；已用本机 WPS 12.1.0.20305 实际打开，窗口标题为 `roundtrip-output.docx - WPS Office`。
 > - 首次保存：点击保存弹出原生“复杂版式可能丢失”确认；自动化无法点击确认按钮，取消会中止保存，最终确认需人工。
 > - 内存（同一份 `large-0.83mb.docx`，888,782 B）：应用内预览 690 ms / 47,573,783 B；Tiptap 初始化 1,572 ms、峰值 50,734,060 B（+3.16 MB）；导出峰值 76,675,186 B（+24.06 MB）；Node 峰值工作集 105.8 MiB。详见 `docs/notes/2026-12-10-us-006-docx-编辑.md`。
-> - 限制：WPS 无修复提示需用户目视最终确认；US-006 无 Android 差异，未做真机验证。
+> - 限制：WPS 无修复提示已由用户 2026-12-12 目视确认；Android 含图 docx 往返抽查待补（见 US-014 待办清单 B1）。
 > - 承接：远程图片导出的错误文案在 US-014 统一为用户可读提示；Android 验证为临时豁免，真机恢复后补含图 docx 编辑往返抽查（见 `docs/notes/2026-12-10-us-006-docx-编辑.md`）。
 
 ### M3 Excel 能力
@@ -241,7 +241,7 @@ editor/
 > - 往返：sample.xlsx 改 B3=11 → D3=55、D6=225；合并/表头样式保留；`roundtrip-output.xlsx` 与 `new-blank-output.xlsx` 均由 WPS 12.1.0.20305 实际打开。
 > - 内存（同一份 sample.xlsx）：US-007 纯浏览 209 MB；US-008 只读（含 toolbar/formulaBar）325.7 MB；编辑 327.8 MB（+2.1 MB）；修改后 330.1 MB。**结论基于两口径对照推断**：页内 `performance.memory.usedJSHeapSize` 与 CDP `Runtime.getHeapUsage.usedSize` 同时采样、趋势一致，才判定增量来自编辑 UI 而非工作簿数据；单一口径不足以区分。
 > - 高级特性检测范围（明确边界）：**已覆盖四类** —— 图表（`xl/charts`、`xl/chartsheets`）、透视表（`xl/pivotTables`、`xl/pivotCache`）、切片器（`xl/slicers`、`xl/slicerCaches`）、图片（`xl/media`）。**已知不检测**：条件格式、数据验证、批注、宏（VBA），以及图表/透视表之外的其它 OOXML 扩展；这些特性保存后同样可能丢失，当前不会提示，US-014 走查时按已知限制记录，不视为回归。
-> - 限制：Android 未验证；WPS 无修复提示需人工目视；未保存关闭拦截留到 US-014。详见 `docs/notes/2026-12-10-us-008-xlsx.md`。
+> - 限制：Android 抽查待补（US-014 清单 B3）；WPS 无修复提示已由用户 2026-12-12 目视确认；未保存关闭拦截留到 US-014。详见 `docs/notes/2026-12-10-us-008-xlsx.md`。
 
 ### M4 PDF 与 PPT
 
@@ -287,7 +287,7 @@ editor/
 > - `FileAdapter` 扩展 `pickDirectory` / `writeInDirectory` / `readRelative` / `readInDirectory`；桌面用递归目录授权 + mkdir，Android 用 SAF tree 授权 + `createNewDir`/`createNewFile`。**SAF 必须在句柄中保留 `documentTopTreeUri`**，否则真机写入报“文件读写失败”（已修复并用单测锁定）。
 > - 图片输出到 `<md 名>_files/image-N.<ext>`，md 用相对路径引用；Markdown 预览把相对图片解析为 blob URL，读取失败时提供“选择图片文件夹”。
 > - Windows：导出 `sample.md`（396 B）+ `sample_files/image-1.png`（68 B），GFM 表格与相对图片正确；打开导出的 md 预览，表格与图片（blob）正常。
-> - Windows `pickDirectory` 为本次新引入能力，真实原生点选尚未人眼确认，已单独登记为待人工复核并纳入 US-014 走查（不并入“对话框未自动化”）。
+> - Windows `pickDirectory` 为本次新引入能力，**2026-12-12 用户已真实点选目录确认通过**（md 与 `_files` 正常写入）。
 > - Android 真机：HONOR MTN-AN00 / Android 16；debug APK 下“新建 docx → 另存为 Markdown”写入 Documents 成功（空文档 0 B）。**含图 docx 的 Android 导出/预览待补**：定性为**测试环境限制**——adb push 文件未经 MediaProvider 扫描，SAF 无法获得 docx MIME；通过系统文件管理器导入即可绕过（若导入后仍不显示才按产品 MIME 问题修复）。
 > - **补测若发现问题，重新打开 US-013 修复并重跑验收，不在 US-014 内消化。**
 > - 限制：重复导出可能残留旧图片；远程图片保留 URL 并 warning；Android 相对图片需显式选择文件夹。详见 `docs/notes/2026-12-12-us-013-docx-to-md.md`。
