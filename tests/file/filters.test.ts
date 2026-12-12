@@ -5,6 +5,7 @@ import {
   DOCX_FILTER,
   MARKDOWN_FILTER,
   PDF_FILTER,
+  PPTX_FILTER,
   TXT_FILTER,
   XLSX_CREATE_FILTER,
   XLSX_FILTER,
@@ -31,5 +32,9 @@ describe("文件对话框过滤", () => {
 
   it("PDF 只允许 .pdf", () => {
     expect(PDF_FILTER).toEqual([{ name: "PDF 文档", extensions: ["pdf"] }]);
+  });
+
+  it("打开 pptx 同时允许 .ppt", () => {
+    expect(PPTX_FILTER).toEqual([{ name: "PowerPoint 演示文稿", extensions: ["pptx", "ppt"] }]);
   });
 });

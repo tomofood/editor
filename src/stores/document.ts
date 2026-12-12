@@ -2,13 +2,14 @@ import { reactive } from "vue";
 
 import type { FileHandle } from "../file/adapter";
 
-export type DocumentFormat = "txt" | "markdown" | "docx" | "xlsx" | "pdf";
+export type DocumentFormat = "txt" | "markdown" | "docx" | "xlsx" | "pdf" | "pptx";
 
 function formatFromName(name: string): DocumentFormat {
   if (/\.(md|markdown)$/i.test(name)) return "markdown";
   if (/\.(docx|doc)$/i.test(name)) return "docx";
   if (/\.(xlsx|xls)$/i.test(name)) return "xlsx";
   if (/\.pdf$/i.test(name)) return "pdf";
+  if (/\.(pptx|ppt)$/i.test(name)) return "pptx";
   return "txt";
 }
 

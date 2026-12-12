@@ -23,6 +23,8 @@ US-008 xlsx 编辑与保存完成：Univer 编辑 + ExcelJS 导出，新建空�
 
 US-009 PDF 浏览完成：pdfjs-dist 6.5.438（legacy）渲染多页中文 PDF，翻页/页码跳转/缩放；worker 作为独立 asset 在 build 产物中验证；加密/损坏文件提示明确；Windows 与 Android 真机（HONOR MTN-AN00 / Android 16）均通过。样例见 `tests/samples/pdf/`。
 
+US-011 pptx 简化浏览完成：JSZip 解析 OOXML，按 sldIdLst 定页序、slide rels 关联图文；「简化视图」标注与提示条；PptxGenJS 4.0.1 生成样例；损坏/旧 .ppt 提示明确；Windows 与 Android 真机均通过。样例见 `tests/samples/pptx/`。
+
 Android 验证方式：**真机 + adb**（不使用模拟器）。
 
 ## 环境准备（Windows 开发机）

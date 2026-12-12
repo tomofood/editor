@@ -18,3 +18,8 @@ export const XLSX_CREATE_FILTER: FileFilter[] = [{ name: "Excel 工作簿", exte
 
 // PDF 仅浏览，不提供新建。
 export const PDF_FILTER: FileFilter[] = [{ name: "PDF 文档", extensions: ["pdf"] }];
+
+// 打开时同时允许 .ppt，便于给出“另存为 .pptx”的明确提示；新建在 US-012 另设过滤器。
+export const PPTX_FILTER: FileFilter[] = [
+  { name: "PowerPoint 演示文稿", extensions: ["pptx", "ppt"] },
+];

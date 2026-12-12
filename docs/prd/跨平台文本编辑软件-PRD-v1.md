@@ -249,7 +249,7 @@ editor/
 
 > **US-009 notes（2026-12-10）**
 >
-> - `pdfjs-dist` 精确 **6.5.438**，使用 **legacy 构建**（主构建依赖 `Promise.try`，legacy 兼容 Node/Vitest 与较旧 Android WebView）。worker 通过 `pdf.worker.min.mjs?url` 由 Vite 输出独立 asset，不硬编码路径。
+> - `pdfjs-dist` 精确 **6.5.438**，使用 **legacy 构建**。依据是 PRD 的 **Android 8.0+ 向下兼容**承诺与 §10「Android WebView 版本参差」风险，而非当前测试设备（Android 16 / Chrome 138）需要；legacy 同时兼容 Node/Vitest。worker 通过 `pdf.worker.min.mjs?url` 由 Vite 输出独立 asset，不硬编码路径。
 > - build 产物验证：`dist/assets/pdf.worker.min-B5Yc7dP4.mjs`（1.3 MB），preview 下直接请求 200/text/javascript，CDP 出现 worker target，渲染“第 1/3 页”成功，无 5173 请求。
 > - 样例：Edge 134 `--print-to-pdf` 生成 3 页中文 PDF（字体内嵌）；pypdf 生成 RC4-128 加密文件；截断并破坏 startxref 生成损坏文件。工具仅用于造夹具，PDF 已提交。
 > - Windows：加载 676 ms、渲染 214 ms；翻页/页码跳转/缩放 50%–300% 正常；加密与损坏文案明确。
@@ -261,6 +261,15 @@ editor/
 
 **US-011 pptx 简化浏览**（priority 10）
 验收：解析样例 pptx，按页顺序显示每页文字与图片（简化排版，UI 标注"简化视图"）；不保证原版式；损坏/旧 .ppt 明确提示；Typecheck 通过。
+
+> **US-011 notes（2026-12-10）**
+>
+> - `pptxgenjs` 精确 **4.0.1**（§3 清单内，US-012 复用）；样例由 `tests/samples/pptx/generate.mjs` 生成 4 页（封面/要点/表格/图片），另备截断损坏文件与 OLE2 头旧 .ppt。
+> - 解析：JSZip 读 OOXML；**页序只认 `presentation.xml` 的 `sldIdLst`**（经 `presentation.xml.rels` 映射 slide），**图文关联走每页 slide rels → media**；图片转 data URI。单测反转 sldIdLst 后页序随之反转，证明不依赖文件名。
+> - UI：页头右侧 badge「简化视图」+ 页头下提示条“简化视图：仅按页显示文字与图片，不保证原始版式、字体与位置。”
+> - Windows：解析 87 ms；4 页标题/要点/表格文字正确；第 4 页图片 160×100；损坏与旧 .ppt 文案明确。
+> - Android 真机：HONOR MTN-AN00 / Android 16 / WebView Chrome 138；4 页、图片 160×100、错误文案一致，解析 36 ms。
+> - 限制：不渲染图表/SmartArt/动画/主题字体/精确坐标；无缩略图与缩放；>50MB 提示留 US-014；Android 为 debug dev 构建。详见 `docs/notes/2026-12-10-us-011-pptx.md`。
 
 **US-012 pptx 模板化新建**（priority 11）
 验收：内置 1 套简洁模板；用户按页输入标题+正文（可插图），PptxGenJS 生成 pptx；PowerPoint/WPS 打开无损坏提示、页数与内容一致；Typecheck 通过。

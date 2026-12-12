@@ -9,6 +9,7 @@ import {
   DOCX_FILTER,
   MARKDOWN_FILTER,
   PDF_FILTER,
+  PPTX_FILTER,
   TXT_FILTER,
   XLSX_CREATE_FILTER,
   XLSX_FILTER,
@@ -101,6 +102,14 @@ function openPdf(): Promise<void> {
   });
 }
 
+function openPptx(): Promise<void> {
+  return run("打开", async () => {
+    const opened = await (await getFileAdapter()).open({ filters: PPTX_FILTER });
+    if (!opened) return;
+    openBinaryDocument(opened.handle, opened.data);
+  });
+}
+
 function createMarkdown(): Promise<void> {
   return run("新建", async () => {
     const handle = await (
@@ -154,6 +163,7 @@ onMounted(async () => {
       <button type="button" :disabled="busy" @click="createXlsx">新建 xlsx</button>
       <button type="button" :disabled="busy" @click="openXlsx">打开 xlsx</button>
       <button type="button" :disabled="busy" @click="openPdf">打开 PDF</button>
+      <button type="button" :disabled="busy" @click="openPptx">打开 pptx</button>
     </div>
     <p v-if="message" class="message">{{ message }}</p>
   </main>
