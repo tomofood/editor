@@ -25,6 +25,8 @@ US-009 PDF 浏览完成：pdfjs-dist 6.5.438（legacy）渲染多页中文 PDF�
 
 US-011 pptx 简化浏览完成：JSZip 解析 OOXML，按 sldIdLst 定页序、slide rels 关联图文；「简化视图」标注与提示条；PptxGenJS 4.0.1 生成样例；损坏/旧 .ppt 提示明确；Windows 与 Android 真机均通过。样例见 `tests/samples/pptx/`。
 
+US-013 Word → Markdown 另存完成：turndown + GFM，图片导出为同名文件夹并用相对路径引用；Markdown 预览解析相对图片；Windows 已验证，Android SAF 目录导出已验证（含图链路待补）。
+
 Android 验证方式：**真机 + adb**（不使用模拟器）。
 
 ## 环境准备（Windows 开发机）

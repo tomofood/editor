@@ -38,6 +38,8 @@ export default tseslint.config(
         clearTimeout: "readonly",
         TextEncoder: "readonly",
         TextDecoder: "readonly",
+        URL: "readonly",
+        Blob: "readonly",
         performance: "readonly",
         requestAnimationFrame: "readonly",
         localStorage: "readonly",

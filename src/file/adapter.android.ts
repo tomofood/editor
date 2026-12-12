@@ -1,9 +1,13 @@
 import {
   checkPersistedPickerUriPermission,
   checkPickerUriPermission,
+  createNewDir,
+  createNewFile,
   getName,
   persistPickerUriPermission,
+  readDir,
   readFile,
+  showOpenDirPicker,
   showOpenFilePicker,
   showSaveFilePicker,
   writeFile,
@@ -13,6 +17,7 @@ import {
 import {
   FileAccessError,
   type CreateFileOptions,
+  type DirectoryHandle,
   type FileAdapter,
   type FileFilter,
   type FileHandle,
@@ -24,6 +29,10 @@ import {
 export interface AndroidFileIo {
   showOpenFilePicker: typeof showOpenFilePicker;
   showSaveFilePicker: typeof showSaveFilePicker;
+  showOpenDirPicker: typeof showOpenDirPicker;
+  createNewDir: typeof createNewDir;
+  createNewFile: typeof createNewFile;
+  readDir: typeof readDir;
   getName: typeof getName;
   persistPickerUriPermission: typeof persistPickerUriPermission;
   checkPersistedPickerUriPermission: typeof checkPersistedPickerUriPermission;
@@ -35,6 +44,10 @@ export interface AndroidFileIo {
 const defaultIo: AndroidFileIo = {
   showOpenFilePicker,
   showSaveFilePicker,
+  showOpenDirPicker,
+  createNewDir,
+  createNewFile,
+  readDir,
   getName,
   persistPickerUriPermission,
   checkPersistedPickerUriPermission,
@@ -63,9 +76,19 @@ function mimeTypesForFilters(filters?: FileFilter[]): string[] | undefined {
   return mimeTypes.size ? [...mimeTypes] : undefined;
 }
 
+const IMAGE_MIME_BY_EXTENSION: Record<string, string> = {
+  png: "image/png",
+  jpg: "image/jpeg",
+  jpeg: "image/jpeg",
+  gif: "image/gif",
+  bmp: "image/bmp",
+  svg: "image/svg+xml",
+  tiff: "image/tiff",
+};
+
 function mimeTypeForName(name: string): string | null {
   const extension = name.split(".").pop()?.toLowerCase() ?? "";
-  return MIME_BY_EXTENSION[extension] ?? null;
+  return MIME_BY_EXTENSION[extension] ?? IMAGE_MIME_BY_EXTENSION[extension] ?? null;
 }
 
 function toArrayBuffer(data: Uint8Array): ArrayBuffer {
@@ -159,6 +182,72 @@ export class AndroidFileAdapter implements FileAdapter {
       await this.io.writeFile(uri, bytes);
     } catch (error) {
       throw mapSafError(error, handle.name);
+    }
+  }
+
+  async pickDirectory(): Promise<DirectoryHandle | null> {
+    const picked = await this.io.showOpenDirPicker({});
+    if (!picked) return null;
+    const name = await this.nameOf(picked);
+    await this.persist(picked);
+    return { kind: "saf", uri: picked.uri, treeUri: picked.documentTopTreeUri, name };
+  }
+
+  async writeInDirectory(
+    dir: DirectoryHandle,
+    relativePath: string,
+    data: Uint8Array | ArrayBuffer,
+  ): Promise<void> {
+    if (dir.kind !== "saf") {
+      throw new FileAccessError("unsupported", "当前平台不支持该目录句柄");
+    }
+    const segments = relativePath.split("/").filter(Boolean);
+    const fileName = segments.pop();
+    if (!fileName) {
+      throw new FileAccessError("io", "导出路径为空", { path: relativePath });
+    }
+
+    let current: FsUri = { uri: dir.uri, documentTopTreeUri: dir.treeUri };
+    try {
+      for (const segment of segments) {
+        current = await this.io.createNewDir(current, segment);
+      }
+      const file = await this.io.createNewFile(
+        current,
+        fileName,
+        mimeTypeForName(fileName) ?? "application/octet-stream",
+      );
+      const bytes = data instanceof Uint8Array ? data : new Uint8Array(data);
+      await this.io.writeFile(file, bytes);
+    } catch (error) {
+      throw mapSafError(error, relativePath);
+    }
+  }
+
+  async readRelative(handle: FileHandle): Promise<ArrayBuffer | null> {
+    throw new FileAccessError(
+      "unsupported",
+      "Android 无法直接读取同目录图片，请选择图片所在文件夹。",
+      { path: handle.name },
+    );
+  }
+
+  async readInDirectory(dir: DirectoryHandle, relativePath: string): Promise<ArrayBuffer | null> {
+    if (dir.kind !== "saf") {
+      throw new FileAccessError("unsupported", "当前平台不支持该目录句柄");
+    }
+    const segments = relativePath.split("/").filter(Boolean);
+    let current: FsUri = { uri: dir.uri, documentTopTreeUri: dir.treeUri };
+    try {
+      for (const segment of segments) {
+        const entries = await this.io.readDir(current);
+        const hit = entries.find((entry) => entry.name === segment);
+        if (!hit) return null;
+        current = hit.uri;
+      }
+      return toArrayBuffer(await this.io.readFile(current));
+    } catch (error) {
+      throw mapSafError(error, relativePath);
     }
   }
 

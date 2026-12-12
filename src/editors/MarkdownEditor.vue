@@ -8,6 +8,7 @@ import { ask } from "@tauri-apps/plugin-dialog";
 
 import { encodeMarkdown, renderMarkdown } from "../converters/markdown";
 import { getFileAdapter } from "../file";
+import type { DirectoryHandle } from "../file/adapter";
 import { closeDocument, documentState, markDirty, markSaved } from "../stores/document";
 
 const host = ref<HTMLDivElement | null>(null);
@@ -17,6 +18,20 @@ const status = ref("");
 const saving = ref(false);
 const chars = ref(documentState.content.length);
 const loadMs = ref<number | null>(null);
+const previewRef = ref<HTMLDivElement | null>(null);
+const imageDir = ref<DirectoryHandle | null>(null);
+const imageWarning = ref("");
+
+const IMAGE_MIME: Record<string, string> = {
+  png: "image/png",
+  jpg: "image/jpeg",
+  jpeg: "image/jpeg",
+  gif: "image/gif",
+  bmp: "image/bmp",
+  svg: "image/svg+xml",
+  webp: "image/webp",
+};
+const objectUrls: string[] = [];
 
 let view: EditorView | null = null;
 let unlistenClose: (() => void) | undefined;
@@ -59,9 +74,63 @@ function showEditor(): void {
   void nextTick(() => view?.requestMeasure());
 }
 
-function showPreview(): void {
+function revokeObjectUrls(): void {
+  for (const url of objectUrls) URL.revokeObjectURL(url);
+  objectUrls.length = 0;
+}
+
+/** 把相对图片解析为 blob URL；读取不到时提示用户选择图片所在文件夹。 */
+async function resolveImages(): Promise<void> {
+  revokeObjectUrls();
+  const container = previewRef.value;
+  if (!container) return;
+  const images = [...container.querySelectorAll("img")];
+  const missing: string[] = [];
+  const adapter = await getFileAdapter();
+
+  for (const image of images) {
+    const src = image.getAttribute("src") ?? "";
+    if (!src || /^(https?:|data:|blob:|#)/i.test(src)) continue;
+    const relative = src.replace(/^\.\//, "");
+    const readImage = async (): Promise<ArrayBuffer | null> => {
+      try {
+        if (imageDir.value) return await adapter.readInDirectory(imageDir.value, relative);
+        if (documentState.handle) {
+          return await adapter.readRelative(documentState.handle, relative);
+        }
+        return null;
+      } catch {
+        return null;
+      }
+    };
+    const data = await readImage();
+    if (!data) {
+      missing.push(src);
+      continue;
+    }
+    const extension = relative.split(".").pop()?.toLowerCase() ?? "";
+    const url = URL.createObjectURL(
+      new Blob([data], { type: IMAGE_MIME[extension] ?? "application/octet-stream" }),
+    );
+    objectUrls.push(url);
+    image.src = url;
+  }
+
+  imageWarning.value = missing.length ? `有 ${missing.length} 张相对图片无法读取。` : "";
+}
+
+async function chooseImageFolder(): Promise<void> {
+  const dir = await (await getFileAdapter()).pickDirectory();
+  if (!dir) return;
+  imageDir.value = dir;
+  await resolveImages();
+}
+
+async function showPreview(): Promise<void> {
   previewHtml.value = renderMarkdown(view?.state.doc.toString() ?? documentState.content);
   mode.value = "preview";
+  await nextTick();
+  await resolveImages();
 }
 
 function onPreviewClick(event: MouseEvent): void {
@@ -117,6 +186,7 @@ onMounted(async () => {
 onUnmounted(() => {
   unlistenClose?.();
   void backListener?.unregister();
+  revokeObjectUrls();
   view?.destroy();
   view = null;
 });
@@ -145,12 +215,18 @@ onUnmounted(() => {
       <span v-if="status"> · {{ status }}</span>
     </p>
 
+    <p v-if="mode === 'preview' && imageWarning" class="image-warning">
+      {{ imageWarning }}
+      <button type="button" @click="chooseImageFolder">选择图片文件夹</button>
+    </p>
+
     <div class="body">
       <div v-show="mode === 'edit'" ref="host" class="host"></div>
       <!-- markdown-it 已设置 html:false，原始 HTML 会被转义 -->
       <!-- eslint-disable vue/no-v-html -->
       <div
         v-show="mode === 'preview'"
+        ref="previewRef"
         class="preview markdown-body"
         @click="onPreviewClick"
         v-html="previewHtml"
@@ -193,6 +269,18 @@ header {
 .dirty {
   margin-right: 4px;
   color: #cf222e;
+}
+.image-warning {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin: 0;
+  padding: 6px 12px;
+  font-size: 12px;
+  color: #9a6700;
+  background: #fff8c5;
+  border-bottom: 1px solid #d4a72c;
 }
 button {
   padding: 6px 12px;

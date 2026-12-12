@@ -14,6 +14,7 @@
     "fs:default",
     "fs:allow-read-file",
     "fs:allow-write-file",
+    "fs:allow-mkdir",
     "android-fs:default",
     "android-fs:allow-write-file",
     "android-fs:allow-create-new-file"

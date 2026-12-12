@@ -7,6 +7,7 @@ import { ask } from "@tauri-apps/plugin-dialog";
 
 import { DocxParseError, docxHtmlToJson, exportDocx, importDocx } from "../converters/docx";
 import { tiptapExtensions } from "../converters/tiptapExtensions";
+import { convertHtmlToMarkdown, toAssetFolderName } from "../converters/docxToMarkdown";
 import { getFileAdapter } from "../file";
 import { closeDocument, documentState, markDirty, markSaved } from "../stores/document";
 
@@ -18,6 +19,7 @@ const error = ref("");
 const warnings = ref<string[]>([]);
 const parseMs = ref<number | null>(null);
 const saving = ref(false);
+const exporting = ref(false);
 const message = ref("");
 
 let editor: Editor | null = null;
@@ -134,6 +136,38 @@ async function save(): Promise<void> {
   }
 }
 
+async function exportMarkdown(): Promise<void> {
+  if (exporting.value || status.value !== "ready") return;
+  exporting.value = true;
+  message.value = "正在导出 Markdown…";
+  try {
+    const html = editor?.getHTML() ?? previewHtml.value;
+    if (!html.trim()) throw new Error("文档内容为空");
+
+    const base = documentState.name.replace(/\.docx?$/i, "") || "document";
+    const folder = toAssetFolderName(base);
+    const converted = convertHtmlToMarkdown(html, folder);
+    const adapter = await getFileAdapter();
+    const dir = await adapter.pickDirectory();
+    if (!dir) {
+      message.value = "已取消导出";
+      return;
+    }
+
+    const encoder = new TextEncoder();
+    await adapter.writeInDirectory(dir, `${base}.md`, encoder.encode(converted.markdown));
+    for (const asset of converted.assets) {
+      await adapter.writeInDirectory(dir, asset.path, asset.data);
+    }
+    const note = converted.warnings.length ? ` · ${converted.warnings.length} 条提示` : "";
+    message.value = `已导出 ${base}.md（${converted.assets.length} 张图片）${note}`;
+  } catch (caught) {
+    message.value = `导出失败：${caught instanceof Error ? caught.message : String(caught)}`;
+  } finally {
+    exporting.value = false;
+  }
+}
+
 onMounted(async () => {
   await load();
 
@@ -186,6 +220,9 @@ onUnmounted(() => {
           编辑
         </button>
       </div>
+      <button type="button" :disabled="exporting || status !== 'ready'" @click="exportMarkdown">
+        另存为 Markdown
+      </button>
       <button type="button" :disabled="saving || status !== 'ready'" @click="save">保存</button>
     </header>
 

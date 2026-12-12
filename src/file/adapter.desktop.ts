@@ -1,9 +1,10 @@
 import { open as openDialog, save as saveDialog } from "@tauri-apps/plugin-dialog";
-import { readFile, writeFile } from "@tauri-apps/plugin-fs";
+import { mkdir, readFile, writeFile } from "@tauri-apps/plugin-fs";
 
 import {
   FileAccessError,
   type CreateFileOptions,
+  type DirectoryHandle,
   type FileAdapter,
   type FileFilter,
   type FileHandle,
@@ -17,6 +18,7 @@ export interface DesktopFileIo {
   saveDialog: typeof saveDialog;
   readFile: typeof readFile;
   writeFile: typeof writeFile;
+  mkdir: typeof mkdir;
 }
 
 const defaultIo: DesktopFileIo = {
@@ -24,6 +26,7 @@ const defaultIo: DesktopFileIo = {
   saveDialog,
   readFile,
   writeFile,
+  mkdir,
 };
 
 function toDialogFilters(filters?: FileFilter[]) {
@@ -33,6 +36,20 @@ function toDialogFilters(filters?: FileFilter[]) {
 function baseName(path: string): string {
   const parts = path.split(/[\\/]/);
   return parts[parts.length - 1] || path;
+}
+
+function normalizePath(path: string): string {
+  return path.replace(/\\/g, "/").replace(/\/+$/, "");
+}
+
+function joinPath(base: string, relative: string): string {
+  const clean = relative.replace(/^\.\//, "").replace(/^\/+/, "");
+  return `${normalizePath(base)}/${clean}`;
+}
+
+function parentPath(path: string): string {
+  const index = path.lastIndexOf("/");
+  return index <= 0 ? path : path.slice(0, index);
 }
 
 function toArrayBuffer(data: Uint8Array): ArrayBuffer {
@@ -101,6 +118,62 @@ export class DesktopFileAdapter implements FileAdapter {
       await this.io.writeFile(handle.path, bytes);
     } catch (error) {
       throw mapFsError(error, handle.path);
+    }
+  }
+
+  async pickDirectory(): Promise<DirectoryHandle | null> {
+    const selected = await this.io.openDialog({
+      directory: true,
+      multiple: false,
+      recursive: true,
+    });
+    if (typeof selected !== "string") return null;
+    return { kind: "path", path: selected };
+  }
+
+  async writeInDirectory(
+    dir: DirectoryHandle,
+    relativePath: string,
+    data: Uint8Array | ArrayBuffer,
+  ): Promise<void> {
+    if (dir.kind !== "path") {
+      throw new FileAccessError("unsupported", "当前平台不支持该目录句柄");
+    }
+    const full = joinPath(dir.path, relativePath);
+    const bytes = data instanceof Uint8Array ? data : new Uint8Array(data);
+    try {
+      await this.io.mkdir(parentPath(full), { recursive: true });
+      await this.io.writeFile(full, bytes);
+    } catch (error) {
+      throw mapFsError(error, full);
+    }
+  }
+
+  async readRelative(handle: FileHandle, relativePath: string): Promise<ArrayBuffer | null> {
+    if (handle.kind !== "path") {
+      throw new FileAccessError(
+        "unsupported",
+        "当前平台无法直接读取同目录图片，请选择图片所在文件夹。",
+        { path: handle.name },
+      );
+    }
+    return this.readOptional(joinPath(parentPath(normalizePath(handle.path)), relativePath));
+  }
+
+  async readInDirectory(dir: DirectoryHandle, relativePath: string): Promise<ArrayBuffer | null> {
+    if (dir.kind !== "path") {
+      throw new FileAccessError("unsupported", "当前平台不支持该目录句柄");
+    }
+    return this.readOptional(joinPath(dir.path, relativePath));
+  }
+
+  private async readOptional(path: string): Promise<ArrayBuffer | null> {
+    try {
+      return toArrayBuffer(await this.io.readFile(path));
+    } catch (error) {
+      const message = error instanceof Error ? error.message : String(error);
+      if (/no such file|not found|cannot find|os error 2/i.test(message)) return null;
+      throw mapFsError(error, path);
     }
   }
 }

@@ -281,6 +281,15 @@ editor/
 **US-013 Word → Markdown 另存**（priority 12）
 验收：对含标题、列表、表格、图片的样例 docx 一键导出 .md；标题/列表/表格转为对应 Markdown 语法（GFM 表格）；图片导出为同名文件夹内文件并用相对路径引用；转换结果在本应用 Markdown 预览中正常显示；Typecheck 通过。
 
+> **US-013 notes（2026-12-12）**
+>
+> - `turndown@7.2.5` + `turndown-plugin-gfm@1.0.2`；mammoth/Tiptap HTML → Markdown；mammoth 表格首行 `td` 提升为 `th`、单元格 `<p>` 压平，确保 GFM 表格有效。
+> - `FileAdapter` 扩展 `pickDirectory` / `writeInDirectory` / `readRelative` / `readInDirectory`；桌面用递归目录授权 + mkdir，Android 用 SAF tree 授权 + `createNewDir`/`createNewFile`。**SAF 必须在句柄中保留 `documentTopTreeUri`**，否则真机写入报“文件读写失败”（已修复并用单测锁定）。
+> - 图片输出到 `<md 名>_files/image-N.<ext>`，md 用相对路径引用；Markdown 预览把相对图片解析为 blob URL，读取失败时提供“选择图片文件夹”。
+> - Windows：导出 `sample.md`（396 B）+ `sample_files/image-1.png`（68 B），GFM 表格与相对图片正确；打开导出的 md 预览，表格与图片（blob）正常。
+> - Android 真机：HONOR MTN-AN00 / Android 16；debug APK 下“新建 docx → 另存为 Markdown”写入 Documents 成功（空文档 0 B）。**含图 docx 的 Android 导出/预览待补**：adb push 的 docx 未进 MediaStore，SAF 按 MIME 过滤不显示，需先通过系统文件管理器导入后再测。
+> - 限制：重复导出可能残留旧图片；远程图片保留 URL 并 warning；Android 相对图片需显式选择文件夹。详见 `docs/notes/2026-12-12-us-013-docx-to-md.md`。
+
 ### 收尾
 
 **US-014 异常路径与体验统一**（priority 13）

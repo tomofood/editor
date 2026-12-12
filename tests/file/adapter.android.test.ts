@@ -6,6 +6,10 @@ import { AndroidFileAdapter, type AndroidFileIo } from "../../src/file/adapter.a
 const io = {
   showOpenFilePicker: vi.fn(),
   showSaveFilePicker: vi.fn(),
+  showOpenDirPicker: vi.fn(),
+  createNewDir: vi.fn(),
+  createNewFile: vi.fn(),
+  readDir: vi.fn(),
   getName: vi.fn(),
   persistPickerUriPermission: vi.fn(),
   checkPersistedPickerUriPermission: vi.fn(),
@@ -118,5 +122,103 @@ describe("AndroidFileAdapter", () => {
     await expect(
       adapter.save({ kind: "path", path: "C:\\a.txt", name: "a.txt" }, new Uint8Array()),
     ).rejects.toBeInstanceOf(FileAccessError);
+  });
+
+  it("选择导出目录并持久化 tree 授权", async () => {
+    io.showOpenDirPicker.mockResolvedValue({
+      uri: "content://tree/down/document",
+      documentTopTreeUri: "content://tree/down",
+    });
+    io.getName.mockResolvedValue("Download");
+
+    const dir = await adapter.pickDirectory();
+
+    expect(io.showOpenDirPicker).toHaveBeenCalledWith({});
+    expect(io.persistPickerUriPermission).toHaveBeenCalledWith({
+      uri: "content://tree/down/document",
+      documentTopTreeUri: "content://tree/down",
+    });
+    expect(dir).toEqual({
+      kind: "saf",
+      uri: "content://tree/down/document",
+      treeUri: "content://tree/down",
+      name: "Download",
+    });
+  });
+
+  it("目录内创建子目录与图片文件", async () => {
+    io.createNewDir.mockResolvedValue({ uri: "content://tree/assets", documentTopTreeUri: null });
+    io.createNewFile.mockResolvedValue({ uri: "content://file/1", documentTopTreeUri: null });
+    io.writeFile.mockResolvedValue(undefined);
+
+    await adapter.writeInDirectory(
+      {
+        kind: "saf",
+        uri: "content://tree/down/document",
+        treeUri: "content://tree/down",
+        name: "Download",
+      },
+      "报告_files/image-1.png",
+      new Uint8Array([1, 2, 3]),
+    );
+
+    expect(io.createNewDir).toHaveBeenCalledWith(
+      { uri: "content://tree/down/document", documentTopTreeUri: "content://tree/down" },
+      "报告_files",
+    );
+    expect(io.createNewFile).toHaveBeenCalledWith(
+      { uri: "content://tree/assets", documentTopTreeUri: null },
+      "image-1.png",
+      "image/png",
+    );
+    expect(io.writeFile).toHaveBeenCalledWith(
+      { uri: "content://file/1", documentTopTreeUri: null },
+      new Uint8Array([1, 2, 3]),
+    );
+  });
+
+  it("SAF 无法读取同目录相对路径，需选择文件夹", async () => {
+    await expect(
+      adapter.readRelative(
+        { kind: "saf", uri: "content://doc/1", name: "报告.md", persisted: true },
+        "./报告_files/image-1.png",
+      ),
+    ).rejects.toMatchObject({ code: "unsupported" });
+  });
+
+  it("在已选目录内按路径读取文件", async () => {
+    io.readDir
+      .mockResolvedValueOnce([
+        { type: "Dir", name: "报告_files", uri: { uri: "content://tree/assets" } },
+      ])
+      .mockResolvedValueOnce([
+        { type: "File", name: "image-1.png", uri: { uri: "content://file/1" } },
+      ]);
+    io.readFile.mockResolvedValue(new Uint8Array([7, 8]));
+
+    const data = await adapter.readInDirectory(
+      {
+        kind: "saf",
+        uri: "content://tree/down/document",
+        treeUri: "content://tree/down",
+        name: "Download",
+      },
+      "报告_files/image-1.png",
+    );
+
+    expect(data && Array.from(new Uint8Array(data))).toEqual([7, 8]);
+
+    io.readDir.mockResolvedValueOnce([]);
+    await expect(
+      adapter.readInDirectory(
+        {
+          kind: "saf",
+          uri: "content://tree/down/document",
+          treeUri: "content://tree/down",
+          name: "Download",
+        },
+        "missing.png",
+      ),
+    ).resolves.toBeNull();
   });
 });

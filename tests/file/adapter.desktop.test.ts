@@ -8,6 +8,7 @@ const io = {
   saveDialog: vi.fn(),
   readFile: vi.fn(),
   writeFile: vi.fn(),
+  mkdir: vi.fn(),
 };
 
 const adapter = new DesktopFileAdapter(io as unknown as DesktopFileIo);
@@ -103,6 +104,62 @@ describe("DesktopFileAdapter", () => {
       adapter.save(
         { kind: "saf", uri: "content://x", name: "x", persisted: true },
         new Uint8Array(),
+      ),
+    ).rejects.toMatchObject({ code: "unsupported" });
+  });
+
+  it("选择导出目录并递归授权", async () => {
+    io.openDialog.mockResolvedValue("C:\\docs\\导出");
+
+    const dir = await adapter.pickDirectory();
+
+    expect(io.openDialog).toHaveBeenCalledWith({
+      directory: true,
+      multiple: false,
+      recursive: true,
+    });
+    expect(dir).toEqual({ kind: "path", path: "C:\\docs\\导出" });
+  });
+
+  it("目录内写文件时创建父目录", async () => {
+    io.mkdir.mockResolvedValue(undefined);
+    io.writeFile.mockResolvedValue(undefined);
+
+    await adapter.writeInDirectory(
+      { kind: "path", path: "C:\\docs\\导出" },
+      "sample_files/image-1.png",
+      new Uint8Array([1, 2]),
+    );
+
+    expect(io.mkdir).toHaveBeenCalledWith("C:/docs/导出/sample_files", { recursive: true });
+    const [path, bytes] = io.writeFile.mock.calls[0];
+    expect(path).toBe("C:/docs/导出/sample_files/image-1.png");
+    expect(Array.from(bytes as Uint8Array)).toEqual([1, 2]);
+  });
+
+  it("读取同目录相对图片，缺失返回 null", async () => {
+    io.readFile.mockResolvedValue(new Uint8Array([9]));
+    const data = await adapter.readRelative(
+      { kind: "path", path: "C:\\docs\\报告.md", name: "报告.md" },
+      "./报告_files/image-1.png",
+    );
+    expect(io.readFile).toHaveBeenCalledWith("C:/docs/报告_files/image-1.png");
+    expect(Array.from(new Uint8Array(data!))).toEqual([9]);
+
+    io.readFile.mockRejectedValue(new Error("No such file or directory (os error 2)"));
+    await expect(
+      adapter.readRelative(
+        { kind: "path", path: "C:\\docs\\报告.md", name: "报告.md" },
+        "./missing.png",
+      ),
+    ).resolves.toBeNull();
+  });
+
+  it("SAF 句柄无法读取相对路径", async () => {
+    await expect(
+      adapter.readRelative(
+        { kind: "saf", uri: "content://x", name: "x.md", persisted: true },
+        "./a.png",
       ),
     ).rejects.toMatchObject({ code: "unsupported" });
   });

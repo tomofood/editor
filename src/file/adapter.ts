@@ -34,29 +34,25 @@ export type FileHandle =
   | { kind: "path"; path: string; name: string }
   | { kind: "saf"; uri: string; name: string; persisted: boolean };
 
+/** 用户选择的导出目录；SAF 目录持有 tree 授权。 */
+export type DirectoryHandle =
+  | { kind: "path"; path: string }
+  | { kind: "saf"; uri: string; treeUri: string | null; name: string };
+
 export interface OpenedFile {
   handle: FileHandle;
   data: ArrayBuffer;
 }
 
 export type FileErrorCode =
-  | "cancelled"
-  | "not-found"
-  | "permission-denied"
-  | "unsupported"
-  | "too-large"
-  | "io";
+  "cancelled" | "not-found" | "permission-denied" | "unsupported" | "too-large" | "io";
 
 export class FileAccessError extends Error {
   readonly code: FileErrorCode;
   readonly path?: string;
   readonly cause?: unknown;
 
-  constructor(
-    code: FileErrorCode,
-    message: string,
-    options?: { cause?: unknown; path?: string },
-  ) {
+  constructor(code: FileErrorCode, message: string, options?: { cause?: unknown; path?: string }) {
     super(message);
     this.name = "FileAccessError";
     this.code = code;
@@ -74,4 +70,24 @@ export interface FileAdapter {
 
   /** 写回已有句柄；失败抛 FileAccessError。 */
   save(handle: FileHandle, data: Uint8Array | ArrayBuffer): Promise<void>;
+
+  /** 选择导出目录（用户取消返回 null）；目录内可创建子目录与文件。 */
+  pickDirectory(): Promise<DirectoryHandle | null>;
+
+  /** 在目录内写文件，自动创建 relativePath 的父目录。 */
+  writeInDirectory(
+    dir: DirectoryHandle,
+    relativePath: string,
+    data: Uint8Array | ArrayBuffer,
+  ): Promise<void>;
+
+  /**
+   * 读取与已打开文件同目录的资源（如 Markdown 相对图片）。
+   * 桌面返回内容或 null（不存在）；SAF 无法从文件 URI 推导兄弟路径，抛 unsupported，
+   * 由 UI 提示用户选择图片文件夹。
+   */
+  readRelative(handle: FileHandle, relativePath: string): Promise<ArrayBuffer | null>;
+
+  /** 读取用户已选目录内的文件；不存在返回 null。 */
+  readInDirectory(dir: DirectoryHandle, relativePath: string): Promise<ArrayBuffer | null>;
 }
