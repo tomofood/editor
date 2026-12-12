@@ -330,6 +330,15 @@ editor/
 > - Android：PDF 页码 1→2、缩放 54%→79%；PPTX 1/4→3/4；标签与说明保留。
 > - 截图见 `docs/notes/2026-12-12-us-016-viewers.md`。
 
+**US-017 首页重设计**（priority 16）
+验收：极简格式入口列表、左对齐留白、可编辑/仅浏览分组、双端 44px 触控与窄屏换行；行为不变。
+
+> **US-017 notes（2026-12-12）**
+>
+> - 首页改为两组列表；行内新建/打开使用文字按钮，Segmenter 状态降为页脚。
+> - Windows 6 行/10 动作；Android 6 行/10 动作，触控高 44px，窄屏动作换行。
+> - 截图：`2026-12-12-us-017-home-windows.png`、`...-android.png`。详见 `docs/notes/2026-12-12-us-017-home.md`。
+
 ## 7. Agent 开发规范（红线）
 
 1. 严格按 US 顺序执行，一次只做一个故事；每个故事完成后：跑测试 → git commit（信息格式 `US-xxx: 标题`）→ 更新本文档 passes/notes。

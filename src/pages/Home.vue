@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { onMounted, ref } from "vue";
+import AppIcon, { type IconName } from "../components/AppIcon.vue";
 import { ensureIntlSegmenter, segmenterWorks, type SegmenterStatus } from "../env/capabilities";
 import { decodeMarkdown } from "../converters/markdown";
 import { decodeText } from "../converters/txt";
@@ -17,7 +18,6 @@ import {
 } from "../file/filters";
 import { newDocument, openBinaryDocument, openDocument } from "../stores/document";
 
-const appName = "跨平台文本编辑";
 const segmenterStatus = ref<SegmenterStatus | "checking">("checking");
 const segmenterOk = ref(false);
 const busy = ref(false);
@@ -143,6 +143,32 @@ function openMarkdown(): Promise<void> {
   });
 }
 
+interface FormatEntry {
+  name: string;
+  desc: string;
+  icon: IconName;
+  open: () => Promise<void>;
+  create?: () => Promise<void>;
+}
+
+const editableEntries: FormatEntry[] = [
+  { name: "txt", desc: "纯文本 · 轻量记录", icon: "file-text", create: createTxt, open: openTxt },
+  {
+    name: "Markdown",
+    desc: "源码编辑 · 渲染预览",
+    icon: "markdown",
+    create: createMarkdown,
+    open: openMarkdown,
+  },
+  { name: "Word", desc: "富文本 · 基础版式", icon: "docx", create: createDocx, open: openDocx },
+  { name: "Excel", desc: "表格 · 公式", icon: "xlsx", create: createXlsx, open: openXlsx },
+];
+
+const viewerEntries: FormatEntry[] = [
+  { name: "PDF", desc: "原版式浏览", icon: "pdf", open: openPdf },
+  { name: "PowerPoint", desc: "简化视图浏览", icon: "pptx", open: openPptx },
+];
+
 onMounted(async () => {
   segmenterStatus.value = await ensureIntlSegmenter();
   segmenterOk.value = segmenterWorks();
@@ -150,94 +176,178 @@ onMounted(async () => {
 </script>
 
 <template>
-  <main class="home">
-    <h1>{{ appName }}</h1>
-    <p class="hint">本地文本编辑 · txt / Markdown</p>
+  <main class="home ui-enter">
+    <header class="home-head">
+      <h1>文档</h1>
+      <p class="home-sub">本地编辑 · 无需联网</p>
+    </header>
 
-    <dl class="checks">
-      <dt>Intl.Segmenter</dt>
-      <dd data-testid="segmenter-status">
-        <span v-if="segmenterStatus === 'checking'">检测中…</span>
-        <span v-else-if="segmenterStatus === 'native'">原生支持</span>
+    <section class="format-group" aria-labelledby="group-editable">
+      <h2 id="group-editable" class="group-label">可编辑</h2>
+      <div class="format-list">
+        <div v-for="entry in editableEntries" :key="entry.name" class="format-row">
+          <AppIcon :name="entry.icon" class="format-icon" />
+          <div class="format-text">
+            <div class="format-name">{{ entry.name }}</div>
+            <div class="format-desc">{{ entry.desc }}</div>
+          </div>
+          <div class="format-actions">
+            <button
+              type="button"
+              class="ui-text-btn"
+              :disabled="busy"
+              :aria-label="'新建 ' + entry.name"
+              @click="entry.create"
+            >
+              新建
+            </button>
+            <button
+              type="button"
+              class="ui-text-btn"
+              :disabled="busy"
+              :aria-label="'打开 ' + entry.name"
+              @click="entry.open"
+            >
+              打开
+            </button>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section class="format-group" aria-labelledby="group-view">
+      <h2 id="group-view" class="group-label">仅浏览</h2>
+      <div class="format-list">
+        <div v-for="entry in viewerEntries" :key="entry.name" class="format-row">
+          <AppIcon :name="entry.icon" class="format-icon" />
+          <div class="format-text">
+            <div class="format-name">{{ entry.name }}</div>
+            <div class="format-desc">{{ entry.desc }}</div>
+          </div>
+          <div class="format-actions">
+            <button
+              type="button"
+              class="ui-text-btn"
+              :disabled="busy"
+              :aria-label="'打开 ' + entry.name"
+              @click="entry.open"
+            >
+              打开
+            </button>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <p v-if="message" class="home-message" role="status">{{ message }}</p>
+
+    <p class="segmenter" data-testid="segmenter-status">
+      <template v-if="segmenterStatus === 'checking'">Intl.Segmenter · 检测中…</template>
+      <template v-else>
+        Intl.Segmenter ·
+        <span v-if="segmenterStatus === 'native'">原生支持</span>
         <span v-else-if="segmenterStatus === 'polyfilled'">已加载 polyfill</span>
         <span v-else>不可用</span>
-        <span class="sep">·</span>
+        ·
         <span>{{ segmenterOk ? "切分自检通过" : "切分自检失败" }}</span>
-      </dd>
-    </dl>
-
-    <div class="actions">
-      <button type="button" :disabled="busy" @click="createTxt">新建 txt</button>
-      <button type="button" :disabled="busy" @click="openTxt">打开 txt</button>
-      <button type="button" :disabled="busy" @click="createMarkdown">新建 Markdown</button>
-      <button type="button" :disabled="busy" @click="openMarkdown">打开 Markdown</button>
-      <button type="button" :disabled="busy" @click="createDocx">新建 docx</button>
-      <button type="button" :disabled="busy" @click="openDocx">打开 docx</button>
-      <button type="button" :disabled="busy" @click="createXlsx">新建 xlsx</button>
-      <button type="button" :disabled="busy" @click="openXlsx">打开 xlsx</button>
-      <button type="button" :disabled="busy" @click="openPdf">打开 PDF</button>
-      <button type="button" :disabled="busy" @click="openPptx">打开 pptx</button>
-    </div>
-    <p v-if="message" class="message">{{ message }}</p>
+      </template>
+    </p>
   </main>
 </template>
 
 <style scoped>
 .home {
-  max-width: 640px;
+  max-width: 760px;
   margin: 0 auto;
-  padding: 48px 24px;
-  text-align: center;
-  font-family: var(--font-sans);
+  padding: 64px 24px 48px;
   color: var(--ui-text);
+  font-family: var(--font-sans);
 }
-h1 {
+.home-head h1 {
+  margin: 0;
   font-size: 28px;
   font-weight: 600;
-  margin: 0 0 12px;
+  letter-spacing: -0.01em;
 }
-.hint {
+.home-sub {
+  margin: 4px 0 40px;
   color: var(--ui-text-secondary);
-  margin: 0 0 32px;
-}
-.checks {
-  display: flex;
-  justify-content: center;
-  gap: 12px;
-  margin: 0 0 36px;
-  font-size: 13px;
-  color: var(--ui-text-secondary);
-}
-dt {
-  font-weight: 600;
-}
-dd {
-  margin: 0;
-}
-.sep {
-  margin: 0 6px;
-  color: var(--ui-border);
-}
-.actions {
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: center;
-  gap: 12px;
-}
-.actions button {
-  min-width: 120px;
-  padding: 10px 18px;
   font-size: 14px;
-  cursor: pointer;
 }
-.actions button:disabled {
-  cursor: default;
-  opacity: 0.6;
+.format-group + .format-group {
+  margin-top: var(--space-8);
 }
-.message {
-  margin-top: 20px;
-  font-size: 13px;
+.group-label {
+  margin: 0 0 var(--space-1);
+  padding: 0 var(--space-2);
+  color: var(--ui-text-tertiary);
+  font-size: 12px;
+  font-weight: 500;
+  letter-spacing: 0.04em;
+}
+.format-list {
+  border-top: 1px solid var(--ui-border);
+}
+.format-row {
+  display: grid;
+  grid-template-columns: 20px minmax(0, 1fr) auto;
+  gap: var(--space-3);
+  align-items: center;
+  padding: 12px var(--space-2);
+  border-bottom: 1px solid var(--ui-border);
+  border-radius: var(--radius-sm);
+  transition: background 120ms ease;
+}
+.format-row:hover {
+  background: var(--ui-hover);
+}
+.format-icon {
+  color: var(--ui-text-secondary);
+}
+.format-name {
+  font-size: 14px;
+  font-weight: 500;
+}
+.format-desc {
+  margin-top: 1px;
+  color: var(--ui-text-secondary);
+  font-size: 12px;
+}
+.format-actions {
+  display: flex;
+  gap: 2px;
+}
+.home-message {
+  margin: var(--space-4) 0 0;
+  padding: 0 var(--space-2);
   color: var(--ui-danger);
-  word-break: break-all;
+  font-size: 13px;
+}
+.segmenter {
+  margin: var(--space-12) 0 0;
+  padding: 0 var(--space-2);
+  color: var(--ui-text-tertiary);
+  font-size: 12px;
+}
+@media (max-width: 600px) {
+  .home {
+    padding: 40px 16px 32px;
+  }
+  .home-sub {
+    margin-bottom: var(--space-6);
+  }
+  .format-row {
+    grid-template-columns: 20px minmax(0, 1fr);
+    row-gap: var(--space-2);
+    padding: 12px var(--space-2);
+  }
+  .format-actions {
+    grid-column: 2;
+    justify-self: start;
+  }
+  .format-actions .ui-text-btn {
+    min-height: 44px;
+    padding: 0 14px;
+  }
 }
 </style>
