@@ -11,7 +11,7 @@
 
 ## 1. 产品概述
 
-一款运行于 **Windows 和 Android** 的本地文件编辑工具，支持 txt、Markdown、Word（docx）、Excel（xlsx）、PowerPoint（pptx）五类文件的新建、浏览、保存，以及 PDF 浏览；其中 txt / Word / Excel 具备基本编辑能力，并支持将 Word 文档另存为 Markdown。
+一款运行于 **Windows 和 Android** 的本地文件编辑工具，支持 txt、Markdown、Word（docx）、Excel（xlsx）四类文件的新建、浏览、保存，PowerPoint（pptx）与 PDF 仅浏览；其中 txt / Word / Excel 具备基本编辑能力，并支持将 Word 文档另存为 Markdown。
 
 - 目标用户：个人用户，本地单机使用
 - 产品形态：离线桌面/移动应用，无后端服务、无账号体系、无云同步
@@ -29,7 +29,7 @@
 | Markdown (.md) | ✅ | ✅ 渲染预览 | ✅ 源码编辑 | ✅ |
 | Word (.docx) | ✅ | ✅ 简化版式 | ✅ 基本富文本 | ✅（有损，见 §10） |
 | Excel (.xlsx) | ✅ | ✅ | ✅ 单元格/公式/基本格式 | ✅（有损，见 §10） |
-| PowerPoint (.pptx) | ✅ 模板化生成 | ✅ 简化浏览（提取文字+图片） | ❌ | ✅ |
+| PowerPoint (.pptx) | ❌（用户 2026-12-12 确认取消） | ✅ 简化浏览（提取文字+图片） | ❌ | ❌（仅浏览） |
 | PDF | ❌（已取消） | ✅ 原版式渲染 | ❌ | ❌（仅浏览） |
 | Word → Markdown | — | — | — | ✅ 一键另存 |
 
@@ -37,6 +37,7 @@
 
 - **Word → PDF 转换：本期不做**（用户 2026-12-09 确认暂缓，列入 V2 规划）
 - **PDF 新建/生成：不做**（用户 2026-12-09 确认取消）
+- **pptx 新建/生成：不做**（用户 2026-12-12 确认取消；US-012 编号保留不复用）
 - PDF 编辑、PPT 编辑
 - Office 高保真版式还原（复杂版式、艺术字、SmartArt、文本框、页眉页脚等不保证）
 - 旧二进制格式 .doc / .xls / .ppt（仅支持 OOXML：docx / xlsx / pptx；遇到旧格式给出明确提示）
@@ -59,7 +60,7 @@ Word → PDF 导出、高保真版式、最近文件列表增强、深色模式�
 | Word 生成 | docx（docx.js） | 内部模型 → docx 导出 |
 | Excel 读写 | ExcelJS | xlsx ↔ 内部数据 |
 | Excel 编辑 UI | @univerjs/presets + @univerjs/preset-sheets-core（Apache-2.0 开源部分） | 仅用开源表格编辑能力；**不引入任何 Univer 商业包/Server SDK** |
-| PPT 生成 | PptxGenJS | 模板化生成 pptx |
+| PPT 生成 | PptxGenJS | **仅测试夹具用途，非运行时依赖**；产品不提供 pptx 新建（US-012 已取消） |
 | PPT 浏览 | JSZip + 自研 OOXML 简化解析 | 解压 pptx，按页提取文字与图片渲染为简化视图 |
 | PDF 浏览 | pdfjs-dist | 原版式渲染（PDF 仅浏览，不引入任何 PDF 生成库） |
 | Word→MD | mammoth + turndown（+ turndown-plugin-gfm） | docx → HTML → Markdown |
@@ -264,15 +265,16 @@ editor/
 
 > **US-011 notes（2026-12-10）**
 >
-> - `pptxgenjs` 精确 **4.0.1**（§3 清单内，US-012 复用）；样例由 `tests/samples/pptx/generate.mjs` 生成 4 页（封面/要点/表格/图片），另备截断损坏文件与 OLE2 头旧 .ppt。
+> - `pptxgenjs` 精确 **4.0.1**（§3 清单内，**仅测试夹具用途**；US-012 已取消）；样例由 `tests/samples/pptx/generate.mjs` 生成 4 页（封面/要点/表格/图片），另备截断损坏文件与 OLE2 头旧 .ppt。
 > - 解析：JSZip 读 OOXML；**页序只认 `presentation.xml` 的 `sldIdLst`**（经 `presentation.xml.rels` 映射 slide），**图文关联走每页 slide rels → media**；图片转 data URI。单测反转 sldIdLst 后页序随之反转，证明不依赖文件名。
 > - UI：页头右侧 badge「简化视图」+ 页头下提示条“简化视图：仅按页显示文字与图片，不保证原始版式、字体与位置。”
 > - Windows：解析 87 ms；4 页标题/要点/表格文字正确；第 4 页图片 160×100；损坏与旧 .ppt 文案明确。
 > - Android 真机：HONOR MTN-AN00 / Android 16 / WebView Chrome 138；4 页、图片 160×100、错误文案一致，解析 36 ms。
 > - 限制：不渲染图表/SmartArt/动画/主题字体/精确坐标；无缩略图与缩放；>50MB 提示留 US-014；Android 为 debug dev 构建。详见 `docs/notes/2026-12-10-us-011-pptx.md`。
 
-**US-012 pptx 模板化新建**（priority 11）
-验收：内置 1 套简洁模板；用户按页输入标题+正文（可插图），PptxGenJS 生成 pptx；PowerPoint/WPS 打开无损坏提示、页数与内容一致；Typecheck 通过。
+**US-012 pptx 模板化新建**（已取消，2026-12-12 用户确认）
+本故事取消，编号保留不复用，agent 跳过，不得实现任何 pptx 新建/生成能力。
+取消原因：产品收敛为“pptx 仅浏览”，不提供模板化生成；PptxGenJS 仅保留为测试夹具用途。
 
 ### M5 转换
 
@@ -282,20 +284,20 @@ editor/
 ### 收尾
 
 **US-014 异常路径与体验统一**（priority 13）
-验收：统一处理文件过大（>50MB 提示）、不支持的扩展名、读写失败、Android 授权失效四类异常，均有用户可读提示；所有编辑器未保存关闭统一拦截；首页可新建五种格式（txt/md/docx/xlsx/pptx）并打开对应编辑器，PDF 仅提供打开浏览入口；双端手动走查清单（§8）全部通过。
+验收：统一处理文件过大（>50MB 提示）、不支持的扩展名、读写失败、Android 授权失效四类异常，均有用户可读提示；所有编辑器未保存关闭统一拦截；首页可新建四种格式（txt/md/docx/xlsx）并打开对应编辑器，pptx 与 PDF 仅提供打开浏览入口；双端手动走查清单（§8）全部通过。
 
 > **US-014 notes（待办输入，2026-12-10）**
 >
 > - 承接 US-006：远程图片导出的错误提示统一为用户可读文案。
 > - 承接 US-008：**待评估**——浏览/编辑模式分离（只读态不加载 toolbar/formulaBar），US-008 实测只读态比 US-007 纯浏览多约 116 MB，若分离可省下这部分常驻内存；代价是切换时需重建 Univer、撤销栈丢失，需在 US-014 统一评估是否实施，不在 US-008 内改。
-> - Android 真机恢复后，先补一次含图 docx 的编辑往返抽查，再执行 §8 双端手动走查。
+> - Android 真机已恢复（HONOR MTN-AN00 / Android 16）：US-014 前先补 US-006 含图 docx 编辑往返、US-007/008 xlsx 打开/编辑/保存抽查，再执行 §8 双端手动走查。
 
 ## 7. Agent 开发规范（红线）
 
 1. 严格按 US 顺序执行，一次只做一个故事；每个故事完成后：跑测试 → git commit（信息格式 `US-xxx: 标题`）→ 更新本文档 passes/notes。
 2. 禁止引入 §3 清单之外的第三方依赖；确有必要先在 notes 中说明理由并等用户确认。
 3. 禁止绕过 FileAdapter 直接访问文件系统；禁止在业务代码中出现平台判断散落（平台分支只允许在 file/ 目录和构建配置中）。
-4. 禁止实现 §2.2 非目标功能（尤其 Word→PDF 转换和 PDF 新建/生成）。
+4. 禁止实现 §2.2 非目标功能（尤其 Word→PDF 转换、PDF 新建/生成和 pptx 新建/生成）。
 5. 转换层每个模块必须有 Vitest 单测；"打开→改→保存→再打开"往返测试是 docx/xlsx 的硬性验收。
 6. 不硬编码绝对路径；不在日志输出文件全文内容。
 7. 遇到库能力与 PRD 冲突（如某格式特性无法实现），停下来在 notes 记录并询问用户，不得静默降级。
@@ -309,7 +311,7 @@ editor/
 - xlsx：多 sheet+公式+合并单元格+中文；一个损坏文件
 - pptx：3 页以上含图片；pdf：多页中文（仅用于浏览验收）
 
-双端手动走查清单（US-014 验收用）：五种可新建格式各走一遍"新建→保存→打开"，PDF 走一遍"打开样例→翻页/缩放"，docx/xlsx 各走一遍"打开样例→修改→保存→再打开"，Android 端额外验证 SAF 授权拒绝与重启后 URI 失效场景。
+双端手动走查清单（US-014 验收用）：四种可新建格式（txt/md/docx/xlsx）各走一遍"新建→保存→打开"；pptx 走一遍"打开样例→翻页"（确认「简化视图」标注）；PDF 走一遍"打开样例→翻页/缩放"；docx/xlsx 各走一遍"打开样例→修改→保存→再打开"；Android 端额外验证 SAF 授权拒绝与重启后 URI 失效场景。
 
 ## 9. 环境准备（Windows 开发机）
 
@@ -327,6 +329,7 @@ editor/
 | docx/xlsx 往返有损 | 复杂版式、图表、透视表丢失 | 首次保存明确提示；PRD 已界定"基本编辑" |
 | Android WebView 版本参差 | Univer 编译目标 Chrome 88+，且依赖 Intl.Segmenter | 启动时检测能力，必要时引入 @formatjs/intl-segmenter polyfill；过旧 WebView 提示升级 |
 | pptx 无成熟渲染库 | 只能简化浏览 | 已界定为文字+图片提取视图 |
+| pptx 新建能力取消 | 无模板化 pptx 生成 | 用户 2026-12-12 确认仅保留简化浏览；US-012 编号保留不复用 |
 | Android SAF 授权失效 | 重启后无法直接写回原文件 | 适配层兜底：提示重新选择保存位置 |
 
 ---

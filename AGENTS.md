@@ -12,7 +12,7 @@
 
 ## 项目简介
 
-跨 Windows / Android 的本地文本编辑软件：支持 txt、Markdown、docx、xlsx、pptx 的新建/浏览/保存，PDF 仅浏览，txt/Word/Excel 基本编辑，Word 另存为 Markdown。**Word→PDF 本期不做；PDF 新建/生成已取消，不得实现。**
+跨 Windows / Android 的本地文本编辑软件：支持 txt、Markdown、docx、xlsx 的新建/浏览/保存，pptx 与 PDF 仅浏览（pptx 为简化视图），txt/Word/Excel 基本编辑，Word 另存为 Markdown。**Word→PDF 本期不做；PDF 与 pptx 新建/生成均已取消，不得实现。**
 
 ## 技术栈摘要
 
@@ -77,6 +77,7 @@ Windows 开发机前置（Node LTS、Rust+MSVC、VS C++ Build Tools、WebView2�
 - 不要引入 PRD §3 清单之外的第三方依赖（确有必要先说明理由并等确认）。
 - 不要实现 PRD §2.2 非目标功能，尤其 Word→PDF 转换和 PDF 新建/生成。
 - **US-010（PDF 新建）已取消：编号保留不复用，直接跳过，不得实现任何 PDF 生成能力。**
+- **US-012（pptx 新建）已取消（用户 2026-12-12 确认）：编号保留不复用，直接跳过，不得实现任何 pptx 新建/生成能力；PptxGenJS 仅用于测试夹具。**
 - 不要绕过 `src/file/` 的 FileAdapter 直接访问文件系统；平台分支只允许出现在 `file/` 目录与构建配置。
 - 不要硬编码绝对路径、密钥或任何凭据。
 - 不要在日志中输出文件全文内容。
