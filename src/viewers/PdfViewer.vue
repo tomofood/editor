@@ -3,6 +3,9 @@ import { computed, nextTick, onMounted, onUnmounted, ref } from "vue";
 import { onBackButtonPress } from "@tauri-apps/api/app";
 import type { PDFDocumentProxy, RenderTask } from "pdfjs-dist/legacy/build/pdf.mjs";
 
+import AppIcon from "../components/AppIcon.vue";
+import FloatingBar from "../components/FloatingBar.vue";
+import PageHeader from "../components/PageHeader.vue";
 import { loadPdf, PdfLoadError } from "../converters/pdf";
 import { closeDocument, documentState } from "../stores/document";
 import { ensurePdfWorker } from "./pdfWorker";
@@ -123,34 +126,34 @@ onUnmounted(() => {
 </script>
 
 <template>
-  <main class="pdf-page">
-    <header>
-      <button type="button" class="text-button" @click="backToHome">返回</button>
-      <strong class="title">{{ documentState.name }}</strong>
-      <span class="badge">浏览</span>
-    </header>
-
-    <p class="meta">
-      <span v-if="status === 'loading'">加载中…</span>
-      <span v-else-if="status === 'ready'">
-        第 {{ pageNumber }} / {{ pageCount }} 页 · 缩放 {{ zoomLabel }}
-        <span v-if="loadMs !== null"> · 加载 {{ loadMs }} ms</span>
-        <span v-if="renderMs !== null"> · 渲染 {{ renderMs }} ms</span>
-      </span>
-      <span v-else>加载失败</span>
-    </p>
+  <main class="pdf-page ui-enter">
+    <PageHeader :title="documentState.name" @back="backToHome">
+      <template #actions>
+        <span class="viewer-tag">浏览</span>
+      </template>
+    </PageHeader>
 
     <div v-if="status === 'loading'" class="state">正在加载 PDF…</div>
 
     <div v-else-if="status === 'error'" class="state error" data-testid="pdf-error">
       <p>{{ error }}</p>
-      <button type="button" @click="backToHome">返回首页</button>
+      <button type="button" class="ui-text-btn" @click="backToHome">返回首页</button>
     </div>
 
     <template v-else>
-      <div class="toolbar">
-        <button type="button" :disabled="pageNumber <= 1" @click="goTo(pageNumber - 1)">
-          上一页
+      <div ref="container" class="viewport">
+        <canvas ref="canvas"></canvas>
+      </div>
+
+      <FloatingBar>
+        <button
+          type="button"
+          class="ui-icon-btn"
+          :disabled="pageNumber <= 1"
+          aria-label="上一页"
+          @click="goTo(pageNumber - 1)"
+        >
+          <AppIcon name="chevron-left" />
         </button>
         <input
           class="page-input"
@@ -162,18 +165,39 @@ onUnmounted(() => {
           @change="onPageInput"
         />
         <span class="page-total">/ {{ pageCount }}</span>
-        <button type="button" :disabled="pageNumber >= pageCount" @click="goTo(pageNumber + 1)">
-          下一页
+        <button
+          type="button"
+          class="ui-icon-btn"
+          :disabled="pageNumber >= pageCount"
+          aria-label="下一页"
+          @click="goTo(pageNumber + 1)"
+        >
+          <AppIcon name="chevron-right" />
         </button>
-        <span class="spacer"></span>
-        <button type="button" :disabled="scale <= 0.5" @click="zoomBy(-0.25)">缩小</button>
+        <span class="bar-divider"></span>
+        <button
+          type="button"
+          class="ui-icon-btn"
+          :disabled="scale <= 0.5"
+          aria-label="缩小"
+          @click="zoomBy(-0.25)"
+        >
+          <AppIcon name="zoom-out" />
+        </button>
         <span class="zoom">{{ zoomLabel }}</span>
-        <button type="button" :disabled="scale >= 3" @click="zoomBy(0.25)">放大</button>
-      </div>
-
-      <div ref="container" class="viewport">
-        <canvas ref="canvas"></canvas>
-      </div>
+        <button
+          type="button"
+          class="ui-icon-btn"
+          :disabled="scale >= 3"
+          aria-label="放大"
+          @click="zoomBy(0.25)"
+        >
+          <AppIcon name="zoom-in" />
+        </button>
+        <span v-if="loadMs !== null" class="bar-meta">
+          加载 {{ loadMs }} ms<span v-if="renderMs !== null"> · 渲染 {{ renderMs }} ms</span>
+        </span>
+      </FloatingBar>
     </template>
   </main>
 </template>
@@ -183,90 +207,74 @@ onUnmounted(() => {
   display: flex;
   flex-direction: column;
   height: 100vh;
-  background: var(--ui-bg);
+  background: var(--ui-viewer-bg);
   color: var(--ui-text);
   font-family: var(--font-sans);
 }
-header {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  padding: 10px 12px;
-  background: var(--ui-surface);
-  border-bottom: 1px solid var(--ui-border);
-}
-.title {
-  flex: 1;
-  overflow: hidden;
-  text-align: center;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-  font-size: 14px;
-  font-weight: 600;
-}
-.badge {
-  padding: 2px 8px;
-  font-size: 12px;
-  color: var(--ui-text-secondary);
-  background: var(--ui-bg);
-  border: 1px solid var(--ui-border);
-  border-radius: 999px;
-}
-button {
-  padding: 6px 12px;
-  font-size: 13px;
-  cursor: pointer;
-}
-button:disabled {
-  cursor: default;
-  opacity: 0.5;
-}
-.text-button {
-  border: none;
+.pdf-page :deep(.ui-topbar) {
   background: transparent;
-  color: var(--ui-text);
+  border-bottom-color: transparent;
 }
-.meta {
-  margin: 0;
-  padding: 6px 12px;
+.viewer-tag {
+  padding: 2px 8px;
+  border-radius: var(--radius-sm);
+  background: var(--ui-hover);
+  color: var(--ui-text-secondary);
   font-size: 12px;
-  color: var(--ui-text-secondary);
-  background: var(--ui-surface);
-}
-.toolbar {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  padding: 8px 12px;
-  background: var(--ui-surface);
-  border-bottom: 1px solid var(--ui-border);
-}
-.page-input {
-  width: 64px;
-  padding: 5px 6px;
-  font-size: 13px;
-  text-align: center;
-  border: 1px solid var(--ui-border);
-  border-radius: 6px;
-}
-.page-total,
-.zoom {
-  font-size: 13px;
-  color: var(--ui-text-secondary);
-}
-.spacer {
-  flex: 1;
+  white-space: nowrap;
 }
 .viewport {
   flex: 1;
   min-height: 0;
   overflow: auto;
-  padding: 24px;
+  padding: 32px 16px 96px;
   text-align: center;
 }
 .viewport canvas {
+  display: inline-block;
+  max-width: 100%;
   background: var(--ui-surface);
-  box-shadow: 0 1px 6px rgb(31 35 40 / 18%);
+  border-radius: 2px;
+  box-shadow: var(--shadow-page);
+}
+.page-input {
+  width: 42px;
+  height: 28px;
+  padding: 0 4px;
+  border: 1px solid transparent;
+  border-radius: var(--radius-sm);
+  background: transparent;
+  font-size: 13px;
+  text-align: center;
+}
+.page-input:hover {
+  border-color: var(--ui-border);
+}
+.page-input:focus {
+  border-color: var(--ui-border-strong);
+  background: var(--ui-surface);
+}
+.page-total,
+.zoom {
+  font-size: 12px;
+  color: var(--ui-text-secondary);
+}
+.bar-divider {
+  width: 1px;
+  height: 16px;
+  margin: 0 var(--space-1);
+  background: var(--ui-border);
+}
+.bar-meta {
+  margin-left: var(--space-2);
+  font-size: 12px;
+  color: var(--ui-text-tertiary);
+  white-space: nowrap;
+}
+@media (max-width: 720px) {
+  .bar-meta {
+    display: none;
+  }
 }
 .state {
   flex: 1;
@@ -274,7 +282,7 @@ button:disabled {
   flex-direction: column;
   align-items: center;
   justify-content: center;
-  gap: 16px;
+  gap: var(--space-4);
   color: var(--ui-text-secondary);
   font-size: 14px;
 }

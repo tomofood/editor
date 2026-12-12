@@ -2,6 +2,9 @@
 import { computed, onMounted, onUnmounted, ref } from "vue";
 import { onBackButtonPress } from "@tauri-apps/api/app";
 
+import AppIcon from "../components/AppIcon.vue";
+import FloatingBar from "../components/FloatingBar.vue";
+import PageHeader from "../components/PageHeader.vue";
 import { importPptx, PptxParseError, type PptxPage } from "../converters/pptx";
 import { closeDocument, documentState } from "../stores/document";
 
@@ -69,42 +72,24 @@ onUnmounted(() => {
 </script>
 
 <template>
-  <main class="pptx-page">
-    <header>
-      <button type="button" class="text-button" @click="backToHome">返回</button>
-      <strong class="title">{{ documentState.name }}</strong>
-      <span class="badge" data-testid="pptx-badge">简化视图</span>
-    </header>
-
-    <p class="meta">
-      <span v-if="status === 'loading'">解析中…</span>
-      <span v-else-if="status === 'ready'">
-        第 {{ current + 1 }} / {{ pages.length }} 页
-        <span v-if="parseMs !== null"> · 解析 {{ parseMs }} ms</span>
-        <span v-if="warnings.length"> · {{ warnings.length }} 条提示</span>
-      </span>
-      <span v-else
-        >解析失败<span v-if="parseMs !== null"> · {{ parseMs }} ms</span></span
-      >
-    </p>
+  <main class="pptx-page ui-enter">
+    <PageHeader :title="documentState.name" @back="backToHome">
+      <template #actions>
+        <span class="viewer-tag" data-testid="pptx-badge">简化视图</span>
+      </template>
+    </PageHeader>
 
     <div v-if="status === 'loading'" class="state">正在解析 pptx…</div>
 
     <div v-else-if="status === 'error'" class="state error" data-testid="pptx-error">
       <p>{{ error }}</p>
-      <button type="button" @click="backToHome">返回首页</button>
+      <button type="button" class="ui-text-btn" @click="backToHome">返回首页</button>
     </div>
 
     <template v-else>
-      <p class="notice" data-testid="pptx-notice">
+      <p class="viewer-note" data-testid="pptx-notice">
         简化视图：仅按页显示文字与图片，不保证原始版式、字体与位置。
       </p>
-
-      <div class="toolbar">
-        <button type="button" :disabled="!canPrev" @click="go(-1)">上一页</button>
-        <span class="page-indicator">{{ current + 1 }} / {{ pages.length }}</span>
-        <button type="button" :disabled="!canNext" @click="go(1)">下一页</button>
-      </div>
 
       <article class="slide" data-testid="pptx-slide">
         <h2 v-if="page" class="slide-title">{{ page.title }}</h2>
@@ -123,6 +108,28 @@ onUnmounted(() => {
       </article>
 
       <p v-if="warnings.length" class="warnings">{{ warnings.join("；") }}</p>
+
+      <FloatingBar>
+        <button
+          type="button"
+          class="ui-icon-btn"
+          :disabled="!canPrev"
+          aria-label="上一页"
+          @click="go(-1)"
+        >
+          <AppIcon name="chevron-left" />
+        </button>
+        <span class="page-indicator">{{ current + 1 }} / {{ pages.length }}</span>
+        <button
+          type="button"
+          class="ui-icon-btn"
+          :disabled="!canNext"
+          aria-label="下一页"
+          @click="go(1)"
+        >
+          <AppIcon name="chevron-right" />
+        </button>
+      </FloatingBar>
     </template>
   </main>
 </template>
@@ -132,94 +139,42 @@ onUnmounted(() => {
   display: flex;
   flex-direction: column;
   height: 100vh;
-  background: var(--ui-bg);
+  background: var(--ui-viewer-bg);
   color: var(--ui-text);
   font-family: var(--font-sans);
 }
-header {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  padding: 10px 12px;
-  background: var(--ui-surface);
-  border-bottom: 1px solid var(--ui-border);
-}
-.title {
-  flex: 1;
-  overflow: hidden;
-  text-align: center;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-  font-size: 14px;
-  font-weight: 600;
-}
-.badge {
-  padding: 2px 8px;
-  font-size: 12px;
-  color: var(--ui-warning-text);
-  background: var(--ui-warning-bg);
-  border: 1px solid var(--ui-warning-border);
-  border-radius: 999px;
-  white-space: nowrap;
-}
-button {
-  padding: 6px 12px;
-  font-size: 13px;
-  cursor: pointer;
-}
-button:disabled {
-  cursor: default;
-  opacity: 0.5;
-}
-.text-button {
-  border: none;
+.pptx-page :deep(.ui-topbar) {
   background: transparent;
-  color: var(--ui-text);
+  border-bottom-color: transparent;
 }
-.meta {
-  margin: 0;
-  padding: 6px 12px;
-  font-size: 12px;
+.viewer-tag {
+  padding: 2px 8px;
+  border-radius: var(--radius-sm);
+  background: var(--ui-hover);
   color: var(--ui-text-secondary);
-  background: var(--ui-surface);
-}
-.notice {
-  margin: 0;
-  padding: 8px 12px;
   font-size: 12px;
-  color: var(--ui-warning-text);
-  background: var(--ui-warning-bg);
-  border-bottom: 1px solid var(--ui-warning-border);
+  white-space: nowrap;
 }
-.toolbar {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: 12px;
-  padding: 8px 12px;
-  background: var(--ui-surface);
-  border-bottom: 1px solid var(--ui-border);
-}
-.page-indicator {
-  min-width: 64px;
-  text-align: center;
-  font-size: 13px;
+.viewer-note {
+  margin: 0;
+  padding: 8px 24px 0;
   color: var(--ui-text-secondary);
+  font-size: 12px;
 }
 .slide {
   flex: 1;
   min-height: 0;
   overflow: auto;
-  margin: 16px auto 24px;
+  margin: 16px auto 96px;
   width: min(860px, calc(100% - 32px));
-  padding: 40px 56px 56px;
+  padding: 48px 56px 56px;
   background: var(--ui-surface);
-  box-shadow: 0 1px 6px rgb(31 35 40 / 12%);
-  border-radius: 4px;
+  border-radius: var(--radius-sm);
+  box-shadow: var(--shadow-page);
   line-height: 1.7;
 }
 .slide-title {
-  margin: 0 0 24px;
+  margin: 0 0 var(--space-6);
   font-size: 28px;
   font-weight: 600;
   line-height: 1.3;
@@ -244,6 +199,7 @@ button:disabled {
   max-width: 100%;
   height: auto;
   border: 1px solid var(--ui-border);
+  border-radius: 2px;
 }
 .block-image figcaption {
   margin-top: 6px;
@@ -255,13 +211,17 @@ button:disabled {
   color: var(--ui-text-secondary);
   font-size: 14px;
 }
+.page-indicator {
+  min-width: 64px;
+  text-align: center;
+  font-size: 13px;
+  color: var(--ui-text-secondary);
+}
 .warnings {
   margin: 0;
-  padding: 8px 12px;
-  font-size: 12px;
+  padding: 0 24px;
   color: var(--ui-warning-text);
-  background: var(--ui-warning-bg);
-  border-top: 1px solid var(--ui-warning-border);
+  font-size: 12px;
 }
 .state {
   flex: 1;
@@ -269,7 +229,7 @@ button:disabled {
   flex-direction: column;
   align-items: center;
   justify-content: center;
-  gap: 16px;
+  gap: var(--space-4);
   color: var(--ui-text-secondary);
   font-size: 14px;
 }

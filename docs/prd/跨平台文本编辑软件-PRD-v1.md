@@ -319,6 +319,17 @@ editor/
 > - 截图：`2026-12-12-us-015-windows.png`（1000×720）、`...-android.png`（1203×2643）。
 > - **暂停点**：等待 token 与基础组件双端确认后再进入 US-016（查看器）。详见 `docs/notes/2026-12-12-us-015-ui-tokens.md`。
 
+**US-016 PDF / pptx 查看器重设计**（priority 15）
+验收：画布与白页层次、透明顶栏、半透明浮层控制条、pptx 灰色「简化视图」标签；翻页/缩放行为不变；首页进入查看器背景过渡自然；双端通过。
+
+> **US-016 notes（2026-12-12）**
+>
+> - PDF/pptx 改用 `PageHeader` + `FloatingBar`；页码/缩放/翻页移入底部浮层，白页/幻灯片加轻阴影，画布 #F3F3F1。
+> - pptx 标签改灰色，保留 `data-testid`；说明文字改 muted 行。
+> - Windows：PDF 1/3、缩放 160%；PPTX 翻页 1/4→2/4；`ui-enter` 淡入，背景过渡无闪白。
+> - Android：PDF 页码 1→2、缩放 54%→79%；PPTX 1/4→3/4；标签与说明保留。
+> - 截图见 `docs/notes/2026-12-12-us-016-viewers.md`。
+
 ## 7. Agent 开发规范（红线）
 
 1. 严格按 US 顺序执行，一次只做一个故事；每个故事完成后：跑测试 → git commit（信息格式 `US-xxx: 标题`）→ 更新本文档 passes/notes。
