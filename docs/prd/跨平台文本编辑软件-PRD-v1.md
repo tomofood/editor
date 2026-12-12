@@ -287,7 +287,9 @@ editor/
 > - `FileAdapter` 扩展 `pickDirectory` / `writeInDirectory` / `readRelative` / `readInDirectory`；桌面用递归目录授权 + mkdir，Android 用 SAF tree 授权 + `createNewDir`/`createNewFile`。**SAF 必须在句柄中保留 `documentTopTreeUri`**，否则真机写入报“文件读写失败”（已修复并用单测锁定）。
 > - 图片输出到 `<md 名>_files/image-N.<ext>`，md 用相对路径引用；Markdown 预览把相对图片解析为 blob URL，读取失败时提供“选择图片文件夹”。
 > - Windows：导出 `sample.md`（396 B）+ `sample_files/image-1.png`（68 B），GFM 表格与相对图片正确；打开导出的 md 预览，表格与图片（blob）正常。
-> - Android 真机：HONOR MTN-AN00 / Android 16；debug APK 下“新建 docx → 另存为 Markdown”写入 Documents 成功（空文档 0 B）。**含图 docx 的 Android 导出/预览待补**：adb push 的 docx 未进 MediaStore，SAF 按 MIME 过滤不显示，需先通过系统文件管理器导入后再测。
+> - Windows `pickDirectory` 为本次新引入能力，真实原生点选尚未人眼确认，已单独登记为待人工复核并纳入 US-014 走查（不并入“对话框未自动化”）。
+> - Android 真机：HONOR MTN-AN00 / Android 16；debug APK 下“新建 docx → 另存为 Markdown”写入 Documents 成功（空文档 0 B）。**含图 docx 的 Android 导出/预览待补**：定性为**测试环境限制**——adb push 文件未经 MediaProvider 扫描，SAF 无法获得 docx MIME；通过系统文件管理器导入即可绕过（若导入后仍不显示才按产品 MIME 问题修复）。
+> - **补测若发现问题，重新打开 US-013 修复并重跑验收，不在 US-014 内消化。**
 > - 限制：重复导出可能残留旧图片；远程图片保留 URL 并 warning；Android 相对图片需显式选择文件夹。详见 `docs/notes/2026-12-12-us-013-docx-to-md.md`。
 
 ### 收尾
@@ -297,6 +299,7 @@ editor/
 
 > **US-014 notes（待办输入，2026-12-10）**
 >
+> - **执行前先读** `docs/notes/2026-12-12-us-014-待办清单.md`：跨故事人工确认、Android 抽查、评估项与实现项已逐条列状态，是 US-014 计划的输入。
 > - 承接 US-006：远程图片导出的错误提示统一为用户可读文案。
 > - 承接 US-008：**待评估**——浏览/编辑模式分离（只读态不加载 toolbar/formulaBar），US-008 实测只读态比 US-007 纯浏览多约 116 MB，若分离可省下这部分常驻内存；代价是切换时需重建 Univer、撤销栈丢失，需在 US-014 统一评估是否实施，不在 US-008 内改。
 > - Android 真机已恢复（HONOR MTN-AN00 / Android 16）：US-014 前先补 US-006 含图 docx 编辑往返、US-007/008 xlsx 打开/编辑/保存抽查，再执行 §8 双端手动走查。
