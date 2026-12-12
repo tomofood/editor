@@ -8,6 +8,7 @@ import { ask } from "@tauri-apps/plugin-dialog";
 
 import { encodeMarkdown, renderMarkdown } from "../converters/markdown";
 import { getFileAdapter } from "../file";
+import { toUserMessage } from "../file/errors";
 import type { DirectoryHandle } from "../file/adapter";
 import { closeDocument, documentState, markDirty, markSaved } from "../stores/document";
 
@@ -49,7 +50,7 @@ async function save(): Promise<void> {
     markSaved();
     status.value = `已保存 ${new Date().toLocaleTimeString()}`;
   } catch (error) {
-    status.value = `保存失败：${error instanceof Error ? error.message : String(error)}`;
+    status.value = `保存失败：${toUserMessage(error)}`;
   } finally {
     saving.value = false;
   }

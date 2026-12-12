@@ -50,6 +50,15 @@ describe("docx 编辑往返", () => {
     expect(again.html).toMatch(/<img src="data:image\/png;base64,/);
   });
 
+  it("远程图片导出抛 remote-image 错误码", async () => {
+    const json: JSONContent = {
+      type: "doc",
+      content: [{ type: "image", attrs: { src: "https://example.com/a.png" } }],
+    };
+    const error = await exportDocx(json).catch((caught: unknown) => caught);
+    expect(error).toMatchObject({ name: "DocxExportError", code: "remote-image" });
+  });
+
   it("改文字→导出→再解析，修改保留", async () => {
     const { html } = await importDocx(sample("sample.docx"));
     const json = docxHtmlToJson(html);

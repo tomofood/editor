@@ -34,12 +34,16 @@ export class DocxParseError extends Error {
   }
 }
 
+export type DocxExportErrorCode = "remote-image" | "generic";
+
 export class DocxExportError extends Error {
+  readonly code: DocxExportErrorCode;
   readonly cause?: unknown;
 
-  constructor(message: string, cause?: unknown) {
+  constructor(message: string, code: DocxExportErrorCode = "generic", cause?: unknown) {
     super(message);
     this.name = "DocxExportError";
+    this.code = code;
     this.cause = cause;
   }
 }
@@ -152,7 +156,7 @@ function buildImage(node: JSONContent): ImageRun {
   const src = typeof node.attrs?.src === "string" ? node.attrs.src : "";
   const match = /^data:image\/(png|jpe?g|gif|bmp);base64,([a-z0-9+/=\s]+)$/i.exec(src);
   if (!match) {
-    throw new DocxExportError("仅支持从 docx 导入的内嵌图片（data URI）保存。");
+    throw new DocxExportError("仅支持从 docx 导入的内嵌图片（data URI）保存。", "remote-image");
   }
   const type = match[1].toLowerCase().replace("jpeg", "jpg") as "png" | "jpg" | "gif" | "bmp";
   const data = Uint8Array.from(atob(match[2].replace(/\s/g, "")), (char) => char.charCodeAt(0));

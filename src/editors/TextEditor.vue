@@ -8,6 +8,7 @@ import { ask } from "@tauri-apps/plugin-dialog";
 
 import { encodeText } from "../converters/txt";
 import { getFileAdapter } from "../file";
+import { toUserMessage } from "../file/errors";
 import { closeDocument, documentState, markDirty, markSaved } from "../stores/document";
 
 const host = ref<HTMLDivElement | null>(null);
@@ -26,11 +27,13 @@ async function save(): Promise<void> {
   saving.value = true;
   status.value = "保存中…";
   try {
-    await (await getFileAdapter()).save(documentState.handle, encodeText(view.state.doc.toString()));
+    await (
+      await getFileAdapter()
+    ).save(documentState.handle, encodeText(view.state.doc.toString()));
     markSaved();
     status.value = `已保存 ${new Date().toLocaleTimeString()}`;
   } catch (error) {
-    status.value = `保存失败：${error instanceof Error ? error.message : String(error)}`;
+    status.value = `保存失败：${toUserMessage(error)}`;
   } finally {
     saving.value = false;
   }
@@ -41,7 +44,10 @@ function confirmDiscard(message: string, okLabel: string): Promise<boolean> {
 }
 
 async function backToHome(): Promise<void> {
-  if (documentState.dirty && !(await confirmDiscard("当前文件有未保存的修改，确定返回？", "返回"))) {
+  if (
+    documentState.dirty &&
+    !(await confirmDiscard("当前文件有未保存的修改，确定返回？", "返回"))
+  ) {
     return;
   }
   closeDocument();

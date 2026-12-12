@@ -5,10 +5,17 @@ import { onBackButtonPress } from "@tauri-apps/api/app";
 import { getCurrentWindow } from "@tauri-apps/api/window";
 import { ask } from "@tauri-apps/plugin-dialog";
 
-import { DocxParseError, docxHtmlToJson, exportDocx, importDocx } from "../converters/docx";
+import {
+  DocxExportError,
+  DocxParseError,
+  docxHtmlToJson,
+  exportDocx,
+  importDocx,
+} from "../converters/docx";
 import { tiptapExtensions } from "../converters/tiptapExtensions";
 import { convertHtmlToMarkdown, toAssetFolderName } from "../converters/docxToMarkdown";
 import { getFileAdapter } from "../file";
+import { toUserMessage } from "../file/errors";
 import { closeDocument, documentState, markDirty, markSaved } from "../stores/document";
 
 const host = ref<HTMLDivElement | null>(null);
@@ -130,7 +137,10 @@ async function save(): Promise<void> {
     markSaved();
     message.value = `已保存 ${new Date().toLocaleTimeString()}`;
   } catch (caught) {
-    message.value = `保存失败：${caught instanceof Error ? caught.message : String(caught)}`;
+    message.value =
+      caught instanceof DocxExportError && caught.code === "remote-image"
+        ? "文档中的网络图片暂时无法保存，请先另存为本地图片后重新插入。"
+        : `保存失败：${toUserMessage(caught)}`;
   } finally {
     saving.value = false;
   }

@@ -4,6 +4,7 @@ import { ensureIntlSegmenter, segmenterWorks, type SegmenterStatus } from "../en
 import { decodeMarkdown } from "../converters/markdown";
 import { decodeText } from "../converters/txt";
 import { getFileAdapter } from "../file";
+import { assertExtension, assertOpenableSize, toUserMessage } from "../file/errors";
 import {
   DOCX_CREATE_FILTER,
   DOCX_FILTER,
@@ -28,7 +29,7 @@ async function run(label: string, task: () => Promise<void>): Promise<void> {
   try {
     await task();
   } catch (error) {
-    message.value = `${label}失败：${error instanceof Error ? error.message : String(error)}`;
+    message.value = `${label}失败：${toUserMessage(error)}`;
   } finally {
     busy.value = false;
   }
@@ -50,6 +51,8 @@ function openTxt(): Promise<void> {
   return run("打开", async () => {
     const opened = await (await getFileAdapter()).open({ filters: TXT_FILTER });
     if (!opened) return;
+    assertExtension(opened.handle.name, ["txt"]);
+    assertOpenableSize(opened.data);
     openDocument(opened.handle, decodeText(opened.data));
   });
 }
@@ -70,6 +73,8 @@ function openDocx(): Promise<void> {
   return run("打开", async () => {
     const opened = await (await getFileAdapter()).open({ filters: DOCX_FILTER });
     if (!opened) return;
+    assertExtension(opened.handle.name, ["docx", "doc"]);
+    assertOpenableSize(opened.data);
     openBinaryDocument(opened.handle, opened.data);
   });
 }
@@ -90,6 +95,8 @@ function openXlsx(): Promise<void> {
   return run("打开", async () => {
     const opened = await (await getFileAdapter()).open({ filters: XLSX_FILTER });
     if (!opened) return;
+    assertExtension(opened.handle.name, ["xlsx", "xls"]);
+    assertOpenableSize(opened.data);
     openBinaryDocument(opened.handle, opened.data);
   });
 }
@@ -98,6 +105,8 @@ function openPdf(): Promise<void> {
   return run("打开", async () => {
     const opened = await (await getFileAdapter()).open({ filters: PDF_FILTER });
     if (!opened) return;
+    assertExtension(opened.handle.name, ["pdf"]);
+    assertOpenableSize(opened.data);
     openBinaryDocument(opened.handle, opened.data);
   });
 }
@@ -106,6 +115,8 @@ function openPptx(): Promise<void> {
   return run("打开", async () => {
     const opened = await (await getFileAdapter()).open({ filters: PPTX_FILTER });
     if (!opened) return;
+    assertExtension(opened.handle.name, ["pptx", "ppt"]);
+    assertOpenableSize(opened.data);
     openBinaryDocument(opened.handle, opened.data);
   });
 }
@@ -126,6 +137,8 @@ function openMarkdown(): Promise<void> {
   return run("打开", async () => {
     const opened = await (await getFileAdapter()).open({ filters: MARKDOWN_FILTER });
     if (!opened) return;
+    assertExtension(opened.handle.name, ["md", "markdown"]);
+    assertOpenableSize(opened.data);
     openDocument(opened.handle, decodeMarkdown(opened.data));
   });
 }

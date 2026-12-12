@@ -210,7 +210,7 @@ editor/
 > - 往返：自动化 3 项通过（含改字导出再解析）；应用内导出 10,720 B 的 `roundtrip-output.docx`，mammoth 再解析修改/表格/图片均在；已用本机 WPS 12.1.0.20305 实际打开，窗口标题为 `roundtrip-output.docx - WPS Office`。
 > - 首次保存：点击保存弹出原生“复杂版式可能丢失”确认；自动化无法点击确认按钮，取消会中止保存，最终确认需人工。
 > - 内存（同一份 `large-0.83mb.docx`，888,782 B）：应用内预览 690 ms / 47,573,783 B；Tiptap 初始化 1,572 ms、峰值 50,734,060 B（+3.16 MB）；导出峰值 76,675,186 B（+24.06 MB）；Node 峰值工作集 105.8 MiB。详见 `docs/notes/2026-12-10-us-006-docx-编辑.md`。
-> - 限制：WPS 无修复提示已由用户 2026-12-12 目视确认；Android 含图 docx 往返抽查待补（见 US-014 待办清单 B1）。
+> - 限制：WPS 无修复提示已由用户 2026-12-12 目视确认；Android 含图 docx 打开→编辑→保存→再打开已通过（2026-12-12，B1 关闭）。
 > - 承接：远程图片导出的错误文案在 US-014 统一为用户可读提示；Android 验证为临时豁免，真机恢复后补含图 docx 编辑往返抽查（见 `docs/notes/2026-12-10-us-006-docx-编辑.md`）。
 
 ### M3 Excel 能力
@@ -241,7 +241,7 @@ editor/
 > - 往返：sample.xlsx 改 B3=11 → D3=55、D6=225；合并/表头样式保留；`roundtrip-output.xlsx` 与 `new-blank-output.xlsx` 均由 WPS 12.1.0.20305 实际打开。
 > - 内存（同一份 sample.xlsx）：US-007 纯浏览 209 MB；US-008 只读（含 toolbar/formulaBar）325.7 MB；编辑 327.8 MB（+2.1 MB）；修改后 330.1 MB。**结论基于两口径对照推断**：页内 `performance.memory.usedJSHeapSize` 与 CDP `Runtime.getHeapUsage.usedSize` 同时采样、趋势一致，才判定增量来自编辑 UI 而非工作簿数据；单一口径不足以区分。
 > - 高级特性检测范围（明确边界）：**已覆盖四类** —— 图表（`xl/charts`、`xl/chartsheets`）、透视表（`xl/pivotTables`、`xl/pivotCache`）、切片器（`xl/slicers`、`xl/slicerCaches`）、图片（`xl/media`）。**已知不检测**：条件格式、数据验证、批注、宏（VBA），以及图表/透视表之外的其它 OOXML 扩展；这些特性保存后同样可能丢失，当前不会提示，US-014 走查时按已知限制记录，不视为回归。
-> - 限制：Android 抽查待补（US-014 清单 B3）；WPS 无修复提示已由用户 2026-12-12 目视确认；未保存关闭拦截留到 US-014。详见 `docs/notes/2026-12-10-us-008-xlsx.md`。
+> - 限制：Android 打开/编辑/保存已通过（2026-12-12，B3 关闭）；WPS 无修复提示已由用户 2026-12-12 目视确认；未保存关闭拦截留到 US-014。详见 `docs/notes/2026-12-10-us-008-xlsx.md`。
 
 ### M4 PDF 与 PPT
 

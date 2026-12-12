@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { nextTick, onMounted, onUnmounted, ref } from "vue";
 import { onBackButtonPress } from "@tauri-apps/api/app";
+import { getCurrentWindow } from "@tauri-apps/api/window";
 import { ask } from "@tauri-apps/plugin-dialog";
 import { createUniver, LocaleType } from "@univerjs/presets";
 import { UniverSheetsCorePreset } from "@univerjs/preset-sheets-core";
@@ -9,7 +10,8 @@ import "@univerjs/preset-sheets-core/lib/index.css";
 
 import { createEmptyWorkbook, exportXlsx, importXlsx, XlsxParseError } from "../converters/xlsx";
 import { getFileAdapter } from "../file";
-import { closeDocument, documentState, markSaved } from "../stores/document";
+import { toUserMessage } from "../file/errors";
+import { closeDocument, documentState, markDirty, markSaved } from "../stores/document";
 
 const host = ref<HTMLDivElement | null>(null);
 const mode = ref<"preview" | "edit">("preview");
@@ -26,8 +28,21 @@ type CreatedUniver = ReturnType<typeof createUniver>;
 let univer: CreatedUniver["univer"] | null = null;
 let workbook: ReturnType<CreatedUniver["univerAPI"]["createWorkbook"]> | null = null;
 let backListener: { unregister: () => Promise<void> } | undefined;
+let unlistenClose: (() => void) | undefined;
+let commandListener: { dispose: () => void } | undefined;
+let allowClose = false;
 
-function backToHome(): void {
+function confirmDiscard(messageText: string, okLabel: string): Promise<boolean> {
+  return ask(messageText, { title: "未保存", kind: "warning", okLabel, cancelLabel: "取消" });
+}
+
+async function backToHome(): Promise<void> {
+  if (
+    documentState.dirty &&
+    !(await confirmDiscard("当前文件有未保存的修改，确定返回？", "返回"))
+  ) {
+    return;
+  }
   closeDocument();
 }
 
@@ -65,7 +80,13 @@ async function load(): Promise<void> {
     univer = created.univer;
     workbook = created.univerAPI.createWorkbook(snapshot);
     workbook.setEditable(mode.value === "edit");
-    if (import.meta.env.DEV) {
+    commandListener = created.univerAPI.addEvent(
+      created.univerAPI.Event.CommandExecuted,
+      (event) => {
+        if (event.id.startsWith("sheet.mutation.")) markDirty();
+      },
+    );
+    if (import.meta.env.DEV || import.meta.env.MODE === "e2e") {
       (window as unknown as { __univerAPI?: typeof created.univerAPI }).__univerAPI =
         created.univerAPI;
     }
@@ -112,7 +133,7 @@ async function save(): Promise<void> {
     markSaved();
     message.value = `已保存 ${new Date().toLocaleTimeString()}`;
   } catch (caught) {
-    message.value = `保存失败：${caught instanceof Error ? caught.message : String(caught)}`;
+    message.value = `保存失败：${toUserMessage(caught)}`;
   } finally {
     saving.value = false;
   }
@@ -120,14 +141,27 @@ async function save(): Promise<void> {
 
 onMounted(async () => {
   await load();
+
+  const win = getCurrentWindow();
+  unlistenClose = await win.onCloseRequested(async (event) => {
+    if (!documentState.dirty || allowClose) return;
+    event.preventDefault();
+    if (await confirmDiscard("当前文件有未保存的修改，确定关闭应用？", "退出")) {
+      allowClose = true;
+      await win.destroy();
+    }
+  });
+
   backListener = await onBackButtonPress(() => {
-    backToHome();
+    void backToHome();
   });
 });
 
 onUnmounted(() => {
+  unlistenClose?.();
+  commandListener?.dispose();
   void backListener?.unregister();
-  if (import.meta.env.DEV) {
+  if (import.meta.env.DEV || import.meta.env.MODE === "e2e") {
     delete (window as unknown as { __univerAPI?: unknown }).__univerAPI;
   }
   univer?.dispose();
