@@ -18,3 +18,7 @@ keystore.properties
 
 /.tauri
 /tauri.settings.gradle
+# 签名材料：keystore 与本地口令配置均不入库
+*.jks
+*.keystore
+keystore.properties

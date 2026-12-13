@@ -28,3 +28,8 @@ dist-ssr
 
 # Office 临时锁文件
 ~$*
+
+# 签名材料（keystore 默认放在项目外，这里兜底防止误拷入仓库）
+*.jks
+*.keystore
+keystore.properties
