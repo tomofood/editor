@@ -45,7 +45,7 @@
 
 ### 2.3 V2 规划（仅记录，不进入开发）
 
-Word → PDF 导出、高保真版式、最近文件列表增强、深色模式。
+Word → PDF 导出、高保真版式、最近文件增强（置顶、搜索、跨设备同步）、深色模式。
 
 ## 3. 技术选型（已定，agent 不得擅自更换）
 
@@ -261,13 +261,13 @@ editor/
 本故事取消，编号保留不复用，agent 跳过，不得实现任何 PDF 生成能力。
 
 **US-011 pptx 简化浏览**（priority 10）
-验收：解析样例 pptx，按页顺序显示每页文字与图片（简化排版，UI 标注"简化视图"）；不保证原版式；损坏/旧 .ppt 明确提示；Typecheck 通过。
+验收：解析样例 pptx，按页顺序显示每页文字与图片（简化排版）；不保证原版式；损坏/旧 .ppt 明确提示；Typecheck 通过。
 
 > **US-011 notes（2026-12-10）**
 >
 > - `pptxgenjs` 精确 **4.0.1**（§3 清单内，**仅测试夹具用途**；US-012 已取消）；样例由 `tests/samples/pptx/generate.mjs` 生成 4 页（封面/要点/表格/图片），另备截断损坏文件与 OLE2 头旧 .ppt。
 > - 解析：JSZip 读 OOXML；**页序只认 `presentation.xml` 的 `sldIdLst`**（经 `presentation.xml.rels` 映射 slide），**图文关联走每页 slide rels → media**；图片转 data URI。单测反转 sldIdLst 后页序随之反转，证明不依赖文件名。
-> - UI：页头右侧 badge「简化视图」+ 页头下提示条“简化视图：仅按页显示文字与图片，不保证原始版式、字体与位置。”
+> - UI：US-022 起移除页头「简化视图」badge 与说明条，改为直接展示页面内容（简化排版本身不变）。
 > - Windows：解析 87 ms；4 页标题/要点/表格文字正确；第 4 页图片 160×100；损坏与旧 .ppt 文案明确。
 > - Android 真机：HONOR MTN-AN00 / Android 16 / WebView Chrome 138；4 页、图片 160×100、错误文案一致，解析 36 ms。
 > - 限制：不渲染图表/SmartArt/动画/主题字体/精确坐标；无缩略图与缩放；>50MB 提示留 US-014；Android 为 debug dev 构建。详见 `docs/notes/2026-12-10-us-011-pptx.md`。
@@ -386,6 +386,21 @@ editor/
 > - 确认项：xlsx 维持 `header:false`（无工具栏/公式栏）是 US-007 既有决策，本次未改变。
 > - 截图 `2026-12-13-us-021-xlsx-{tabs-fixed,tabs-switched,landscape}.png`。详见 `docs/notes/2026-12-13-us-021-consistency.md`。
 
+**US-022 品牌更名与首页/工具栏统一**（priority 21）
+验收：应用更名 simpleOffice 并更换图标（Windows/Android）；首页只保留“新建”“打开”两个入口并展示最近文件（上限 8 条、可单条移除与清空、不可用时给出可读提示）；六种文档的工具栏统一为底部浮动条且选中态明显；移除各页底部状态提示（PDF 加载耗时保留在工具栏）；移除 pptx「简化视图」标注与说明条、PDF 顶部「浏览」标签；未保存返回/关窗统一为“保存/不保存/取消”三按钮对话框，保存失败不退出；Typecheck、单测、构建通过。
+
+> **US-022 notes（2026-12-13，Windows 通过 / Android 待补）**
+>
+> - 品牌：`productName`/窗口标题/README/`index.html`/Android `strings.xml` 统一为 `simpleOffice`；图标为“蓝色叠页”，`npx tauri icon src/assets/app-icon.svg` 生成全套并同步 Android adaptive icon（含 `mipmap-anydpi-v26` 与白色背景 `ic_launcher_background`）；`identifier` 维持 `com.texteditor.app` 不改。
+> - 首页：移除能力徽标与说明文案，改为“新建”（txt/Markdown/Word/Excel 菜单）+“打开”（统一过滤器，按扩展名路由）；新增“最近”，`localStorage` 键 `simpleoffice.recent.v1`，最多 8 条，支持单条移除与清空，失败提示不阻塞。
+> - 最近文件重开走新增的 `FileAdapter.read(handle)`：桌面按路径读，Android 先校验持久化读授权，失效抛 `permission-denied`，提示重新选择文件；两端均有单测。
+> - 工具栏统一为 `EditorToolbar`（编辑/预览分段 + 可选次要按钮 + 保存）并置于 `FloatingBar`；xlsx 浮动条抬高到 `bottom: 52px` 避开 Univer 标签栏；分段选中态改为深色实底白字。
+> - 移除 `StatusLine` 与“字符数/加载毫秒”等底部提示；保存/导出反馈改为顶部 toast，解析警告仍在顶部提示条；PDF 的加载/渲染耗时保留在其工具栏。
+> - 未保存退出：新增 `UnsavedDialog` + `confirmUnsaved`，三按钮（保存/不保存/取消），返回与关窗共用；保存失败或不支持保存时保持停留，关窗路径用 `allowClose` 防重复弹窗。
+> - Windows 验证：首页（桌面/窄屏）、txt/md（编辑/预览）、docx、xlsx、PDF、pptx、未保存对话框截图核对；`npm run typecheck`、`npm run test`（84 项）、`npm run lint`、`npm run build` 通过。
+> - Android：当前 `adb devices` 无设备，真机验证（首页最近、SAF 重开、三按钮对话框、图标）待补；代码路径与桌面共用，SAF 读取已有单测覆盖。
+> - 详见 `docs/notes/2026-12-13-us-022-simpleoffice-home.md`。
+
 ## 7. Agent 开发规范（红线）
 
 1. 严格按 US 顺序执行，一次只做一个故事；每个故事完成后：跑测试 → git commit（信息格式 `US-xxx: 标题`）→ 更新本文档 passes/notes。
@@ -405,7 +420,7 @@ editor/
 - xlsx：多 sheet+公式+合并单元格+中文；一个损坏文件
 - pptx：3 页以上含图片；pdf：多页中文（仅用于浏览验收）
 
-双端手动走查清单（US-014 验收用）：四种可新建格式（txt/md/docx/xlsx）各走一遍"新建→保存→打开"；pptx 走一遍"打开样例→翻页"（确认「简化视图」标注）；PDF 走一遍"打开样例→翻页/缩放"；docx/xlsx 各走一遍"打开样例→修改→保存→再打开"；Android 端额外验证 SAF 授权拒绝与重启后 URI 失效场景。
+双端手动走查清单（US-014 验收用）：四种可新建格式（txt/md/docx/xlsx）各走一遍"新建→保存→打开"；pptx 走一遍"打开样例→翻页"；PDF 走一遍"打开样例→翻页/缩放"；docx/xlsx 各走一遍"打开样例→修改→保存→再打开"；Android 端额外验证 SAF 授权拒绝与重启后 URI 失效场景。
 
 ## 9. 环境准备（Windows 开发机）
 

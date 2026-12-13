@@ -4,59 +4,60 @@ import { basicSetup } from "codemirror";
 import { EditorView, keymap } from "@codemirror/view";
 import { onBackButtonPress } from "@tauri-apps/api/app";
 import { getCurrentWindow } from "@tauri-apps/api/window";
-import { ask } from "@tauri-apps/plugin-dialog";
 
+import EditorToolbar from "../components/EditorToolbar.vue";
+import FloatingBar from "../components/FloatingBar.vue";
 import PageHeader from "../components/PageHeader.vue";
-import StatusLine from "../components/StatusLine.vue";
 import { encodeText } from "../converters/txt";
 import { getFileAdapter } from "../file";
 import { toUserMessage } from "../file/errors";
 import { closeDocument, documentState, markDirty, markSaved } from "../stores/document";
+import { touchRecent } from "../stores/recent";
+import { showToast } from "../stores/toast";
+import { confirmUnsaved } from "../stores/unsaved";
 
 const host = ref<HTMLDivElement | null>(null);
-const status = ref("");
 const saving = ref(false);
-const chars = ref(documentState.content.length);
-const loadMs = ref<number | null>(null);
 
 let view: EditorView | null = null;
 let unlistenClose: (() => void) | undefined;
 let backListener: { unregister: () => Promise<void> } | undefined;
 let allowClose = false;
 
-async function save(): Promise<void> {
-  if (!view || saving.value || !documentState.handle) return;
+async function save(): Promise<boolean> {
+  if (!view || saving.value || !documentState.handle) return false;
   saving.value = true;
-  status.value = "保存中…";
   try {
     await (
       await getFileAdapter()
     ).save(documentState.handle, encodeText(view.state.doc.toString()));
     markSaved();
-    status.value = `已保存 ${new Date().toLocaleTimeString()}`;
+    touchRecent(documentState.handle);
+    showToast("已保存", "success");
+    return true;
   } catch (error) {
-    status.value = `保存失败：${toUserMessage(error)}`;
+    showToast(`保存失败：${toUserMessage(error)}`, "error");
+    return false;
   } finally {
     saving.value = false;
   }
 }
 
-function confirmDiscard(message: string, okLabel: string): Promise<boolean> {
-  return ask(message, { title: "未保存", kind: "warning", okLabel, cancelLabel: "取消" });
+/** 返回 true 表示可以关闭（已保存或不保存）；false 表示用户取消或保存失败。 */
+async function closeIfSaved(): Promise<boolean> {
+  if (!documentState.dirty) return true;
+  const choice = await confirmUnsaved(documentState.name);
+  if (choice === "cancel") return false;
+  if (choice === "save") return save();
+  return true;
 }
 
 async function backToHome(): Promise<void> {
-  if (
-    documentState.dirty &&
-    !(await confirmDiscard("当前文件有未保存的修改，确定返回？", "返回"))
-  ) {
-    return;
-  }
+  if (!(await closeIfSaved())) return;
   closeDocument();
 }
 
 onMounted(async () => {
-  const started = globalThis.performance.now();
   view = new EditorView({
     doc: documentState.content,
     extensions: [
@@ -72,27 +73,20 @@ onMounted(async () => {
         },
       ]),
       EditorView.updateListener.of((update) => {
-        if (update.docChanged) {
-          chars.value = update.state.doc.length;
-          markDirty();
-        }
+        if (update.docChanged) markDirty();
       }),
     ],
     parent: host.value!,
   });
   markSaved();
-  globalThis.requestAnimationFrame(() => {
-    loadMs.value = Math.round(globalThis.performance.now() - started);
-  });
 
   const win = getCurrentWindow();
   unlistenClose = await win.onCloseRequested(async (event) => {
-    if (!documentState.dirty || allowClose) return;
+    if (allowClose || !documentState.dirty) return;
     event.preventDefault();
-    if (await confirmDiscard("当前文件有未保存的修改，确定关闭应用？", "退出")) {
-      allowClose = true;
-      await win.destroy();
-    }
+    if (!(await closeIfSaved())) return;
+    allowClose = true;
+    await win.destroy();
   });
 
   backListener = await onBackButtonPress(() => {
@@ -110,11 +104,7 @@ onUnmounted(() => {
 
 <template>
   <main class="editor-page ui-enter">
-    <PageHeader :title="documentState.name" :dirty="documentState.dirty" @back="backToHome">
-      <template #actions>
-        <button type="button" class="ui-text-btn" :disabled="saving" @click="save">保存</button>
-      </template>
-    </PageHeader>
+    <PageHeader :title="documentState.name" :dirty="documentState.dirty" @back="backToHome" />
 
     <div class="editor-body">
       <div class="editor-column">
@@ -122,11 +112,9 @@ onUnmounted(() => {
       </div>
     </div>
 
-    <StatusLine>
-      {{ chars }} 字符
-      <template v-if="loadMs !== null"> · 加载 {{ loadMs }} ms</template>
-      <template v-if="status"> · {{ status }}</template>
-    </StatusLine>
+    <FloatingBar>
+      <EditorToolbar :saving="saving" @save="save" />
+    </FloatingBar>
   </main>
 </template>
 

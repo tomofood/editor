@@ -1,6 +1,6 @@
 {
   "$schema": "https://schema.tauri.app/config/2",
-  "productName": "editor",
+  "productName": "simpleOffice",
   "version": "0.1.0",
   "identifier": "com.texteditor.app",
   "build": {
@@ -12,7 +12,7 @@
   "app": {
     "windows": [
       {
-        "title": "跨平台文本编辑",
+        "title": "simpleOffice",
         "width": 1000,
         "height": 720,
         "minWidth": 640,

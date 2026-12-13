@@ -1,27 +1,90 @@
 <script setup lang="ts">
-import { onMounted, ref } from "vue";
+import { onMounted, onUnmounted, ref } from "vue";
+
 import AppIcon, { type IconName } from "../components/AppIcon.vue";
-import { ensureIntlSegmenter, segmenterWorks, type SegmenterStatus } from "../env/capabilities";
+import appIcon from "../assets/app-icon.svg";
 import { decodeMarkdown } from "../converters/markdown";
 import { decodeText } from "../converters/txt";
 import { getFileAdapter } from "../file";
-import { assertExtension, assertOpenableSize, toUserMessage } from "../file/errors";
+import { FileAccessError, type FileFilter, type FileHandle } from "../file/adapter";
+import { assertOpenableSize, toUserMessage } from "../file/errors";
 import {
+  ALL_OPEN_FILTERS,
   DOCX_CREATE_FILTER,
-  DOCX_FILTER,
   MARKDOWN_FILTER,
-  PDF_FILTER,
-  PPTX_FILTER,
   TXT_FILTER,
   XLSX_CREATE_FILTER,
-  XLSX_FILTER,
 } from "../file/filters";
-import { newDocument, openBinaryDocument, openDocument } from "../stores/document";
+import {
+  detectFormat,
+  newDocument,
+  openBinaryDocument,
+  openDocument,
+  type DocumentFormat,
+} from "../stores/document";
+import { clearRecent, recentState, removeRecent, touchRecent } from "../stores/recent";
 
-const segmenterStatus = ref<SegmenterStatus | "checking">("checking");
-const segmenterOk = ref(false);
 const busy = ref(false);
 const message = ref("");
+const menuOpen = ref(false);
+const menuRef = ref<HTMLElement | null>(null);
+
+interface CreateEntry {
+  label: string;
+  desc: string;
+  icon: IconName;
+  suggestedName: string;
+  filters: FileFilter[];
+}
+
+const createEntries: CreateEntry[] = [
+  {
+    label: "txt",
+    desc: "纯文本",
+    icon: "file-text",
+    suggestedName: "未命名.txt",
+    filters: TXT_FILTER,
+  },
+  {
+    label: "Markdown",
+    desc: "源码编辑与预览",
+    icon: "markdown",
+    suggestedName: "未命名.md",
+    filters: MARKDOWN_FILTER,
+  },
+  {
+    label: "Word",
+    desc: "富文本文档",
+    icon: "docx",
+    suggestedName: "未命名.docx",
+    filters: DOCX_CREATE_FILTER,
+  },
+  {
+    label: "Excel",
+    desc: "电子表格",
+    icon: "xlsx",
+    suggestedName: "未命名.xlsx",
+    filters: XLSX_CREATE_FILTER,
+  },
+];
+
+const FORMAT_LABEL: Record<DocumentFormat, string> = {
+  txt: "txt",
+  markdown: "Markdown",
+  docx: "Word",
+  xlsx: "Excel",
+  pdf: "PDF",
+  pptx: "PowerPoint",
+};
+
+const FORMAT_ICON: Record<DocumentFormat, IconName> = {
+  txt: "file-text",
+  markdown: "markdown",
+  docx: "docx",
+  xlsx: "xlsx",
+  pdf: "pdf",
+  pptx: "pptx",
+};
 
 async function run(label: string, task: () => Promise<void>): Promise<void> {
   busy.value = true;
@@ -35,223 +98,183 @@ async function run(label: string, task: () => Promise<void>): Promise<void> {
   }
 }
 
-function createTxt(): Promise<void> {
+function routeOpen(handle: FileHandle, data: ArrayBuffer): void {
+  const format = detectFormat(handle.name);
+  if (!format) {
+    throw new FileAccessError("unsupported", `不支持的文件类型：${handle.name}`, {
+      path: handle.name,
+    });
+  }
+  if (format === "txt") {
+    openDocument(handle, decodeText(data));
+  } else if (format === "markdown") {
+    openDocument(handle, decodeMarkdown(data));
+  } else {
+    openBinaryDocument(handle, data);
+  }
+  touchRecent(handle);
+}
+
+function openAny(): Promise<void> {
+  return run("打开", async () => {
+    const opened = await (await getFileAdapter()).open({ filters: ALL_OPEN_FILTERS });
+    if (!opened) return;
+    assertOpenableSize(opened.data);
+    routeOpen(opened.handle, opened.data);
+  });
+}
+
+async function openRecent(handle: FileHandle): Promise<void> {
+  await run("打开", async () => {
+    const data = await (await getFileAdapter()).read(handle);
+    assertOpenableSize(data);
+    routeOpen(handle, data);
+  });
+}
+
+function create(entry: CreateEntry): Promise<void> {
+  menuOpen.value = false;
   return run("新建", async () => {
     const handle = await (
       await getFileAdapter()
     ).create({
-      suggestedName: "未命名.txt",
-      filters: TXT_FILTER,
+      suggestedName: entry.suggestedName,
+      filters: entry.filters,
     });
     if (handle) newDocument(handle);
   });
 }
 
-function openTxt(): Promise<void> {
-  return run("打开", async () => {
-    const opened = await (await getFileAdapter()).open({ filters: TXT_FILTER });
-    if (!opened) return;
-    assertExtension(opened.handle.name, ["txt"]);
-    assertOpenableSize(opened.data);
-    openDocument(opened.handle, decodeText(opened.data));
-  });
+function relativeTime(timestamp: number): string {
+  const diff = Date.now() - timestamp;
+  if (diff < 60_000) return "刚刚";
+  if (diff < 3_600_000) return `${Math.floor(diff / 60_000)} 分钟前`;
+  if (diff < 86_400_000) return `${Math.floor(diff / 3_600_000)} 小时前`;
+  if (diff < 7 * 86_400_000) return `${Math.floor(diff / 86_400_000)} 天前`;
+  return new Date(timestamp).toLocaleDateString("zh-CN");
 }
 
-function createDocx(): Promise<void> {
-  return run("新建", async () => {
-    const handle = await (
-      await getFileAdapter()
-    ).create({
-      suggestedName: "未命名.docx",
-      filters: DOCX_CREATE_FILTER,
-    });
-    if (handle) newDocument(handle);
-  });
+function iconFor(name: string): IconName {
+  const format = detectFormat(name);
+  return format ? FORMAT_ICON[format] : "file-text";
 }
 
-function openDocx(): Promise<void> {
-  return run("打开", async () => {
-    const opened = await (await getFileAdapter()).open({ filters: DOCX_FILTER });
-    if (!opened) return;
-    assertExtension(opened.handle.name, ["docx", "doc"]);
-    assertOpenableSize(opened.data);
-    openBinaryDocument(opened.handle, opened.data);
-  });
+function formatLabel(name: string): string {
+  const format = detectFormat(name);
+  return format ? FORMAT_LABEL[format] : "文件";
 }
 
-function createXlsx(): Promise<void> {
-  return run("新建", async () => {
-    const handle = await (
-      await getFileAdapter()
-    ).create({
-      suggestedName: "未命名.xlsx",
-      filters: XLSX_CREATE_FILTER,
-    });
-    if (handle) newDocument(handle);
-  });
+function onDocumentPointerDown(event: PointerEvent): void {
+  if (!menuOpen.value) return;
+  const target = event.target as Node | null;
+  if (menuRef.value && target && !menuRef.value.contains(target)) menuOpen.value = false;
 }
 
-function openXlsx(): Promise<void> {
-  return run("打开", async () => {
-    const opened = await (await getFileAdapter()).open({ filters: XLSX_FILTER });
-    if (!opened) return;
-    assertExtension(opened.handle.name, ["xlsx", "xls"]);
-    assertOpenableSize(opened.data);
-    openBinaryDocument(opened.handle, opened.data);
-  });
+function onDocumentKeydown(event: KeyboardEvent): void {
+  if (event.key === "Escape" && menuOpen.value) menuOpen.value = false;
 }
 
-function openPdf(): Promise<void> {
-  return run("打开", async () => {
-    const opened = await (await getFileAdapter()).open({ filters: PDF_FILTER });
-    if (!opened) return;
-    assertExtension(opened.handle.name, ["pdf"]);
-    assertOpenableSize(opened.data);
-    openBinaryDocument(opened.handle, opened.data);
-  });
-}
+onMounted(() => {
+  document.addEventListener("pointerdown", onDocumentPointerDown);
+  document.addEventListener("keydown", onDocumentKeydown);
+});
 
-function openPptx(): Promise<void> {
-  return run("打开", async () => {
-    const opened = await (await getFileAdapter()).open({ filters: PPTX_FILTER });
-    if (!opened) return;
-    assertExtension(opened.handle.name, ["pptx", "ppt"]);
-    assertOpenableSize(opened.data);
-    openBinaryDocument(opened.handle, opened.data);
-  });
-}
-
-function createMarkdown(): Promise<void> {
-  return run("新建", async () => {
-    const handle = await (
-      await getFileAdapter()
-    ).create({
-      suggestedName: "未命名.md",
-      filters: MARKDOWN_FILTER,
-    });
-    if (handle) newDocument(handle);
-  });
-}
-
-function openMarkdown(): Promise<void> {
-  return run("打开", async () => {
-    const opened = await (await getFileAdapter()).open({ filters: MARKDOWN_FILTER });
-    if (!opened) return;
-    assertExtension(opened.handle.name, ["md", "markdown"]);
-    assertOpenableSize(opened.data);
-    openDocument(opened.handle, decodeMarkdown(opened.data));
-  });
-}
-
-interface FormatEntry {
-  name: string;
-  desc: string;
-  icon: IconName;
-  open: () => Promise<void>;
-  create?: () => Promise<void>;
-}
-
-const editableEntries: FormatEntry[] = [
-  { name: "txt", desc: "纯文本 · 轻量记录", icon: "file-text", create: createTxt, open: openTxt },
-  {
-    name: "Markdown",
-    desc: "源码编辑 · 渲染预览",
-    icon: "markdown",
-    create: createMarkdown,
-    open: openMarkdown,
-  },
-  { name: "Word", desc: "富文本 · 基础版式", icon: "docx", create: createDocx, open: openDocx },
-  { name: "Excel", desc: "表格 · 公式", icon: "xlsx", create: createXlsx, open: openXlsx },
-];
-
-const viewerEntries: FormatEntry[] = [
-  { name: "PDF", desc: "原版式浏览", icon: "pdf", open: openPdf },
-  { name: "PowerPoint", desc: "简化视图浏览", icon: "pptx", open: openPptx },
-];
-
-onMounted(async () => {
-  segmenterStatus.value = await ensureIntlSegmenter();
-  segmenterOk.value = segmenterWorks();
+onUnmounted(() => {
+  document.removeEventListener("pointerdown", onDocumentPointerDown);
+  document.removeEventListener("keydown", onDocumentKeydown);
 });
 </script>
 
 <template>
   <main class="home ui-enter">
     <header class="home-head">
-      <h1>文档</h1>
-      <p class="home-sub">本地编辑 · 无需联网</p>
+      <img :src="appIcon" class="brand-mark" alt="" />
+      <h1>simpleOffice</h1>
     </header>
 
-    <section class="format-group" aria-labelledby="group-editable">
-      <h2 id="group-editable" class="group-label">可编辑</h2>
-      <div class="format-list">
-        <div v-for="entry in editableEntries" :key="entry.name" class="format-row">
-          <AppIcon :name="entry.icon" class="format-icon" />
-          <div class="format-text">
-            <div class="format-name">{{ entry.name }}</div>
-            <div class="format-desc">{{ entry.desc }}</div>
-          </div>
-          <div class="format-actions">
-            <button
-              type="button"
-              class="ui-text-btn"
-              :disabled="busy"
-              :aria-label="'新建 ' + entry.name"
-              @click="entry.create"
-            >
-              新建
-            </button>
-            <button
-              type="button"
-              class="ui-text-btn"
-              :disabled="busy"
-              :aria-label="'打开 ' + entry.name"
-              @click="entry.open"
-            >
-              打开
-            </button>
-          </div>
+    <div class="home-actions">
+      <div ref="menuRef" class="new-action">
+        <button
+          type="button"
+          class="home-btn is-primary"
+          :disabled="busy"
+          :aria-expanded="menuOpen"
+          aria-haspopup="menu"
+          @click="menuOpen = !menuOpen"
+        >
+          <AppIcon name="plus" :size="18" />
+          新建
+        </button>
+        <div v-if="menuOpen" class="new-menu" role="menu" aria-label="新建格式">
+          <button
+            v-for="entry in createEntries"
+            :key="entry.label"
+            type="button"
+            role="menuitem"
+            class="new-menu-item"
+            :disabled="busy"
+            @click="create(entry)"
+          >
+            <AppIcon :name="entry.icon" :size="18" class="new-menu-icon" />
+            <span class="new-menu-text">
+              <span class="new-menu-name">{{ entry.label }}</span>
+              <span class="new-menu-desc">{{ entry.desc }}</span>
+            </span>
+          </button>
         </div>
       </div>
-    </section>
-
-    <section class="format-group" aria-labelledby="group-view">
-      <h2 id="group-view" class="group-label">仅浏览</h2>
-      <div class="format-list">
-        <div v-for="entry in viewerEntries" :key="entry.name" class="format-row">
-          <AppIcon :name="entry.icon" class="format-icon" />
-          <div class="format-text">
-            <div class="format-name">{{ entry.name }}</div>
-            <div class="format-desc">{{ entry.desc }}</div>
-          </div>
-          <div class="format-actions">
-            <button
-              type="button"
-              class="ui-text-btn"
-              :disabled="busy"
-              :aria-label="'打开 ' + entry.name"
-              @click="entry.open"
-            >
-              打开
-            </button>
-          </div>
-        </div>
-      </div>
-    </section>
+      <button type="button" class="home-btn" :disabled="busy" @click="openAny">
+        <AppIcon name="folder" :size="18" />
+        打开
+      </button>
+    </div>
 
     <p v-if="message" class="home-message" role="status">{{ message }}</p>
 
-    <p class="segmenter" data-testid="segmenter-status">
-      <template v-if="segmenterStatus === 'checking'">Intl.Segmenter · 检测中…</template>
-      <template v-else>
-        Intl.Segmenter ·
-        <span v-if="segmenterStatus === 'native'">原生支持</span>
-        <span v-else-if="segmenterStatus === 'polyfilled'">已加载 polyfill</span>
-        <span v-else>不可用</span>
-        ·
-        <span>{{ segmenterOk ? "切分自检通过" : "切分自检失败" }}</span>
-      </template>
-    </p>
+    <section class="recent" aria-labelledby="recent-title">
+      <div class="recent-head">
+        <h2 id="recent-title">最近</h2>
+        <button
+          v-if="recentState.entries.length"
+          type="button"
+          class="ui-text-btn"
+          :disabled="busy"
+          @click="clearRecent"
+        >
+          清空
+        </button>
+      </div>
+
+      <ul v-if="recentState.entries.length" class="recent-list">
+        <li v-for="entry in recentState.entries" :key="entry.id" class="recent-row">
+          <button
+            type="button"
+            class="recent-open"
+            :disabled="busy"
+            @click="openRecent(entry.handle)"
+          >
+            <AppIcon :name="iconFor(entry.name)" :size="18" class="recent-icon" />
+            <span class="recent-text">
+              <span class="recent-name">{{ entry.name }}</span>
+              <span class="recent-meta">
+                {{ formatLabel(entry.name) }} · {{ relativeTime(entry.usedAt) }}
+              </span>
+            </span>
+            <AppIcon name="chevron-right" :size="14" class="recent-chevron" />
+          </button>
+          <button
+            type="button"
+            class="ui-icon-btn recent-remove"
+            :aria-label="`从最近中移除 ${entry.name}`"
+            :disabled="busy"
+            @click="removeRecent(entry.id)"
+          >
+            <AppIcon name="close" :size="14" />
+          </button>
+        </li>
+      </ul>
+      <p v-else class="recent-empty">暂无最近文件。新建或打开文档后会显示在这里。</p>
+    </section>
   </main>
 </template>
 
@@ -259,95 +282,217 @@ onMounted(async () => {
 .home {
   max-width: 760px;
   margin: 0 auto;
-  padding: 64px 24px 48px;
+  padding: 72px 24px 48px;
   color: var(--ui-text);
   font-family: var(--font-sans);
 }
+.home-head {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+.brand-mark {
+  width: 34px;
+  height: 34px;
+  border-radius: 8px;
+}
 .home-head h1 {
   margin: 0;
-  font-size: 28px;
+  font-size: 24px;
   font-weight: 600;
   letter-spacing: -0.01em;
 }
-.home-sub {
-  margin: 4px 0 40px;
-  color: var(--ui-text-secondary);
+.home-actions {
+  display: flex;
+  align-items: stretch;
+  gap: 10px;
+  margin-top: 36px;
+}
+.new-action {
+  position: relative;
+}
+.home-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  min-height: 44px;
+  padding: 0 22px;
+  border: 1px solid var(--ui-border-strong);
+  border-radius: var(--radius-md);
+  background: var(--ui-surface);
+  color: var(--ui-text);
   font-size: 14px;
+  font-weight: 500;
+  transition: background 120ms ease, border-color 120ms ease;
 }
-.format-group + .format-group {
-  margin-top: var(--space-8);
+.home-btn:hover:not(:disabled) {
+  background: var(--ui-hover);
 }
-.group-label {
-  margin: 0 0 var(--space-1);
-  padding: 0 var(--space-2);
+.home-btn.is-primary {
+  border-color: var(--ui-accent);
+  background: var(--ui-accent);
+  color: #ffffff;
+}
+.home-btn.is-primary:hover:not(:disabled) {
+  border-color: var(--ui-accent-hover);
+  background: var(--ui-accent-hover);
+}
+.home-btn:disabled {
+  opacity: 0.5;
+}
+.new-menu {
+  position: absolute;
+  top: calc(100% + 8px);
+  left: 0;
+  z-index: 30;
+  width: 264px;
+  padding: 6px;
+  border: 1px solid var(--ui-border-strong);
+  border-radius: var(--radius-md);
+  background: var(--ui-surface);
+  box-shadow: var(--shadow-floating);
+}
+.new-menu-item {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  padding: 9px 10px;
+  border: none;
+  border-radius: var(--radius-sm);
+  background: transparent;
+  text-align: left;
+}
+.new-menu-item:hover:not(:disabled) {
+  background: var(--ui-hover);
+}
+.new-menu-icon {
+  color: var(--ui-text-secondary);
+  flex: none;
+}
+.new-menu-text {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  min-width: 0;
+}
+.new-menu-name {
+  font-size: 13px;
+  font-weight: 500;
+}
+.new-menu-desc {
+  color: var(--ui-text-secondary);
+  font-size: 11.5px;
+}
+.home-message {
+  margin: 18px 0 0;
+  color: var(--ui-danger);
+  font-size: 13px;
+}
+.recent {
+  margin-top: 44px;
+}
+.recent-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0 8px 8px;
+}
+.recent-head h2 {
+  margin: 0;
   color: var(--ui-text-tertiary);
   font-size: 12px;
   font-weight: 500;
   letter-spacing: 0.04em;
 }
-.format-list {
+.recent-list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
   border-top: 1px solid var(--ui-border);
 }
-.format-row {
-  display: grid;
-  grid-template-columns: 20px minmax(0, 1fr) auto;
-  gap: var(--space-3);
+.recent-row {
+  display: flex;
   align-items: center;
-  padding: 12px var(--space-2);
   border-bottom: 1px solid var(--ui-border);
-  border-radius: var(--radius-sm);
-  transition: background 120ms ease;
 }
-.format-row:hover {
+.recent-open {
+  display: grid;
+  grid-template-columns: 20px minmax(0, 1fr) 16px;
+  align-items: center;
+  gap: 12px;
+  flex: 1;
+  min-width: 0;
+  min-height: 54px;
+  padding: 10px 8px;
+  border: none;
+  border-radius: var(--radius-sm);
+  background: transparent;
+  text-align: left;
+}
+.recent-open:hover:not(:disabled) {
   background: var(--ui-hover);
 }
-.format-icon {
-  color: var(--ui-text-secondary);
+.recent-icon,
+.recent-chevron {
+  color: var(--ui-text-tertiary);
 }
-.format-name {
+.recent-text {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+.recent-name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
   font-size: 14px;
   font-weight: 500;
 }
-.format-desc {
-  margin-top: 1px;
+.recent-meta {
   color: var(--ui-text-secondary);
   font-size: 12px;
 }
-.format-actions {
-  display: flex;
-  gap: 2px;
+.recent-remove {
+  width: 28px;
+  height: 28px;
+  margin-right: 6px;
+  opacity: 0.55;
+  flex: none;
 }
-.home-message {
-  margin: var(--space-4) 0 0;
-  padding: 0 var(--space-2);
-  color: var(--ui-danger);
+.recent-remove:hover {
+  opacity: 1;
+}
+.recent-empty {
+  margin: 0;
+  padding: 22px 8px;
+  color: var(--ui-text-secondary);
   font-size: 13px;
 }
-.segmenter {
-  margin: var(--space-12) 0 0;
-  padding: 0 var(--space-2);
-  color: var(--ui-text-tertiary);
-  font-size: 12px;
+@media (pointer: coarse) {
+  .recent-remove {
+    width: 44px;
+    height: 44px;
+  }
 }
 @media (max-width: 600px) {
   .home {
-    padding: 40px 16px 32px;
+    padding: 48px 16px 32px;
   }
-  .home-sub {
-    margin-bottom: var(--space-6);
+  .home-actions {
+    gap: 8px;
   }
-  .format-row {
-    grid-template-columns: 20px minmax(0, 1fr);
-    row-gap: var(--space-2);
-    padding: 12px var(--space-2);
+  .new-action,
+  .home-actions > .home-btn {
+    flex: 1;
   }
-  .format-actions {
-    grid-column: 2;
-    justify-self: start;
+  .new-action .home-btn {
+    width: 100%;
   }
-  .format-actions .ui-text-btn {
-    min-height: 44px;
-    padding: 0 14px;
+  .new-menu {
+    width: min(300px, calc(100vw - 32px));
   }
 }
 </style>

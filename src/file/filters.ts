@@ -23,3 +23,17 @@ export const PDF_FILTER: FileFilter[] = [{ name: "PDF 文档", extensions: ["pdf
 export const PPTX_FILTER: FileFilter[] = [
   { name: "PowerPoint 演示文稿", extensions: ["pptx", "ppt"] },
 ];
+
+/** 首页统一“打开”：一次列出全部支持格式，按扩展名路由。 */
+export const ALL_OPEN_FILTERS: FileFilter[] = [
+  {
+    name: "所有支持的文档",
+    extensions: ["txt", "md", "markdown", "docx", "doc", "xlsx", "xls", "pptx", "ppt", "pdf"],
+  },
+  ...TXT_FILTER,
+  ...MARKDOWN_FILTER,
+  ...DOCX_FILTER,
+  ...XLSX_FILTER,
+  ...PPTX_FILTER,
+  ...PDF_FILTER,
+];

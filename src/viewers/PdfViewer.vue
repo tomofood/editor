@@ -127,11 +127,7 @@ onUnmounted(() => {
 
 <template>
   <main class="pdf-page ui-enter">
-    <PageHeader :title="documentState.name" @back="backToHome">
-      <template #actions>
-        <span class="viewer-tag">浏览</span>
-      </template>
-    </PageHeader>
+    <PageHeader :title="documentState.name" @back="backToHome" />
 
     <div v-if="status === 'loading'" class="state">正在加载 PDF…</div>
 
@@ -214,14 +210,6 @@ onUnmounted(() => {
 .pdf-page :deep(.ui-topbar) {
   background: transparent;
   border-bottom-color: transparent;
-}
-.viewer-tag {
-  padding: 2px 8px;
-  border-radius: var(--radius-sm);
-  background: var(--ui-hover);
-  color: var(--ui-text-secondary);
-  font-size: 12px;
-  white-space: nowrap;
 }
 .viewport {
   flex: 1;

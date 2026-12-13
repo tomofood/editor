@@ -59,9 +59,13 @@ const defaultIo: AndroidFileIo = {
 const MIME_BY_EXTENSION: Record<string, string> = {
   txt: "text/plain",
   md: "text/markdown",
+  markdown: "text/markdown",
   docx: "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+  doc: "application/msword",
   xlsx: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+  xls: "application/vnd.ms-excel",
   pptx: "application/vnd.openxmlformats-officedocument.presentationml.presentation",
+  ppt: "application/vnd.ms-powerpoint",
   pdf: "application/pdf",
 };
 
@@ -180,6 +184,33 @@ export class AndroidFileAdapter implements FileAdapter {
     const bytes = data instanceof Uint8Array ? data : new Uint8Array(data);
     try {
       await this.io.writeFile(uri, bytes);
+    } catch (error) {
+      throw mapSafError(error, handle.name);
+    }
+  }
+
+  async read(handle: FileHandle): Promise<ArrayBuffer> {
+    if (handle.kind !== "saf") {
+      throw new FileAccessError("unsupported", "当前平台不支持该文件句柄", {
+        path: handle.name,
+      });
+    }
+
+    const fsUri: FsUri = { uri: handle.uri, documentTopTreeUri: null };
+    const hasPersisted = await this.hasPermission(
+      this.io.checkPersistedPickerUriPermission(fsUri, "Read"),
+    );
+    const hasCurrent = hasPersisted
+      ? true
+      : await this.hasPermission(this.io.checkPickerUriPermission(fsUri, "Read"));
+    if (!hasCurrent) {
+      throw new FileAccessError("permission-denied", "文件授权已失效，请重新选择文件", {
+        path: handle.name,
+      });
+    }
+
+    try {
+      return toArrayBuffer(await this.io.readFile(fsUri));
     } catch (error) {
       throw mapSafError(error, handle.name);
     }

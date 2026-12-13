@@ -124,6 +124,34 @@ describe("AndroidFileAdapter", () => {
     ).rejects.toBeInstanceOf(FileAccessError);
   });
 
+  it("最近文件有持久读授权时按 URI 读取", async () => {
+    io.checkPersistedPickerUriPermission.mockResolvedValue(true);
+    io.readFile.mockResolvedValue(new Uint8Array([1, 2, 3]));
+
+    const data = await adapter.read({
+      kind: "saf",
+      uri: "content://doc/9",
+      name: "最近.txt",
+      persisted: true,
+    });
+
+    expect(io.checkPersistedPickerUriPermission).toHaveBeenCalledWith(
+      { uri: "content://doc/9", documentTopTreeUri: null },
+      "Read",
+    );
+    expect(Array.from(new Uint8Array(data))).toEqual([1, 2, 3]);
+  });
+
+  it("最近文件授权失效时抛 permission-denied 且不读取", async () => {
+    io.checkPersistedPickerUriPermission.mockResolvedValue(false);
+    io.checkPickerUriPermission.mockResolvedValue(false);
+
+    await expect(
+      adapter.read({ kind: "saf", uri: "content://doc/9", name: "最近.txt", persisted: true }),
+    ).rejects.toMatchObject({ code: "permission-denied" });
+    expect(io.readFile).not.toHaveBeenCalled();
+  });
+
   it("选择导出目录并持久化 tree 授权", async () => {
     io.showOpenDirPicker.mockResolvedValue({
       uri: "content://tree/down/document",

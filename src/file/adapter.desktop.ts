@@ -121,6 +121,19 @@ export class DesktopFileAdapter implements FileAdapter {
     }
   }
 
+  async read(handle: FileHandle): Promise<ArrayBuffer> {
+    if (handle.kind !== "path") {
+      throw new FileAccessError("unsupported", "当前平台不支持该文件句柄", {
+        path: handle.name,
+      });
+    }
+    try {
+      return toArrayBuffer(await this.io.readFile(handle.path));
+    } catch (error) {
+      throw mapFsError(error, handle.path);
+    }
+  }
+
   async pickDirectory(): Promise<DirectoryHandle | null> {
     const selected = await this.io.openDialog({
       directory: true,

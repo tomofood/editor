@@ -108,6 +108,23 @@ describe("DesktopFileAdapter", () => {
     ).rejects.toMatchObject({ code: "unsupported" });
   });
 
+  it("按已有路径句柄读取最近文件", async () => {
+    io.readFile.mockResolvedValue(new TextEncoder().encode("最近内容"));
+
+    const data = await adapter.read({ kind: "path", path: "C:\\docs\\a.txt", name: "a.txt" });
+
+    expect(io.readFile).toHaveBeenCalledWith("C:\\docs\\a.txt");
+    expect(new TextDecoder().decode(data)).toBe("最近内容");
+  });
+
+  it("最近文件已删除时抛 not-found", async () => {
+    io.readFile.mockRejectedValue(new Error("No such file or directory (os error 2)"));
+
+    await expect(
+      adapter.read({ kind: "path", path: "C:\\docs\\missing.txt", name: "missing.txt" }),
+    ).rejects.toMatchObject({ code: "not-found" });
+  });
+
   it("选择导出目录并递归授权", async () => {
     io.openDialog.mockResolvedValue("C:\\docs\\导出");
 

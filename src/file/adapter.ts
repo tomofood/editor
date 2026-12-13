@@ -71,6 +71,9 @@ export interface FileAdapter {
   /** 写回已有句柄；失败抛 FileAccessError。 */
   save(handle: FileHandle, data: Uint8Array | ArrayBuffer): Promise<void>;
 
+  /** 按已有句柄重新读取（最近文件重开）；授权失效抛 FileAccessError。 */
+  read(handle: FileHandle): Promise<ArrayBuffer>;
+
   /** 选择导出目录（用户取消返回 null）；目录内可创建子目录与文件。 */
   pickDirectory(): Promise<DirectoryHandle | null>;
 

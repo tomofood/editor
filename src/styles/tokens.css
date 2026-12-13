@@ -22,6 +22,8 @@
   --ui-warning-bg: #fbf3db;
   --ui-warning-text: #8a6100;
   --ui-warning-border: #e5d5a8;
+  --ui-accent: #2f6bff;
+  --ui-accent-hover: #245be0;
 
   /* 字体 */
   --font-sans:
@@ -53,5 +55,4 @@
   --topbar-h: 48px;
   --content-max: 720px;
   --editor-max: 700px;
-  --statusbar-h: 28px;
 }

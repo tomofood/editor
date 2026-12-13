@@ -13,7 +13,6 @@ const error = ref("");
 const pages = ref<PptxPage[]>([]);
 const warnings = ref<string[]>([]);
 const current = ref(0);
-const parseMs = ref<number | null>(null);
 
 let backListener: { unregister: () => Promise<void> } | undefined;
 
@@ -31,7 +30,6 @@ function go(delta: number): void {
 }
 
 async function load(): Promise<void> {
-  const started = globalThis.performance.now();
   try {
     if (!documentState.data) {
       throw new PptxParseError("empty", "文件为空，无法解析 pptx。");
@@ -47,8 +45,6 @@ async function load(): Promise<void> {
         ? caught.message
         : `无法打开 pptx：${caught instanceof Error ? caught.message : String(caught)}`;
     status.value = "error";
-  } finally {
-    parseMs.value = Math.round(globalThis.performance.now() - started);
   }
 }
 
@@ -73,11 +69,7 @@ onUnmounted(() => {
 
 <template>
   <main class="pptx-page ui-enter">
-    <PageHeader :title="documentState.name" @back="backToHome">
-      <template #actions>
-        <span class="viewer-tag" data-testid="pptx-badge">简化视图</span>
-      </template>
-    </PageHeader>
+    <PageHeader :title="documentState.name" @back="backToHome" />
 
     <div v-if="status === 'loading'" class="state">正在解析 pptx…</div>
 
@@ -87,10 +79,6 @@ onUnmounted(() => {
     </div>
 
     <template v-else>
-      <p class="viewer-note" data-testid="pptx-notice">
-        简化视图：仅按页显示文字与图片，不保证原始版式、字体与位置。
-      </p>
-
       <article class="slide" data-testid="pptx-slide">
         <h2 v-if="page" class="slide-title">{{ page.title }}</h2>
         <template v-if="page">
@@ -146,20 +134,6 @@ onUnmounted(() => {
 .pptx-page :deep(.ui-topbar) {
   background: transparent;
   border-bottom-color: transparent;
-}
-.viewer-tag {
-  padding: 2px 8px;
-  border-radius: var(--radius-sm);
-  background: var(--ui-hover);
-  color: var(--ui-text-secondary);
-  font-size: 12px;
-  white-space: nowrap;
-}
-.viewer-note {
-  margin: 0;
-  padding: 8px 24px 0;
-  color: var(--ui-text-secondary);
-  font-size: 12px;
 }
 .slide {
   flex: 1;

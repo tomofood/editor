@@ -5,12 +5,18 @@ import type { FileHandle } from "../file/adapter";
 export type DocumentFormat = "txt" | "markdown" | "docx" | "xlsx" | "pdf" | "pptx";
 
 function formatFromName(name: string): DocumentFormat {
+  return detectFormat(name) ?? "txt";
+}
+
+/** 按扩展名识别格式；未知扩展名返回 null，供统一“打开”入口拒绝。 */
+export function detectFormat(name: string): DocumentFormat | null {
   if (/\.(md|markdown)$/i.test(name)) return "markdown";
   if (/\.(docx|doc)$/i.test(name)) return "docx";
   if (/\.(xlsx|xls)$/i.test(name)) return "xlsx";
   if (/\.pdf$/i.test(name)) return "pdf";
   if (/\.(pptx|ppt)$/i.test(name)) return "pptx";
-  return "txt";
+  if (/\.txt$/i.test(name)) return "txt";
+  return null;
 }
 
 export const documentState = reactive({

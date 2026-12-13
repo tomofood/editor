@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import {
+  ALL_OPEN_FILTERS,
   DOCX_CREATE_FILTER,
   DOCX_FILTER,
   MARKDOWN_FILTER,
@@ -36,5 +37,12 @@ describe("文件对话框过滤", () => {
 
   it("打开 pptx 同时允许 .ppt", () => {
     expect(PPTX_FILTER).toEqual([{ name: "PowerPoint 演示文稿", extensions: ["pptx", "ppt"] }]);
+  });
+
+  it("统一打开包含全部支持格式", () => {
+    expect(ALL_OPEN_FILTERS[0]).toEqual({
+      name: "所有支持的文档",
+      extensions: ["txt", "md", "markdown", "docx", "doc", "xlsx", "xls", "pptx", "ppt", "pdf"],
+    });
   });
 });

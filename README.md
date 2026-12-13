@@ -1,4 +1,4 @@
-# 跨平台文本编辑（editor）
+# simpleOffice
 
 Tauri 2 + Vue 3 + TypeScript 的 Windows / Android 本地文本编辑软件。
 需求来源：`docs/prd/跨平台文本编辑软件-PRD-v1.md`；工程规范：`AGENTS.md`。

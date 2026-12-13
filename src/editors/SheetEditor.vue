@@ -5,8 +5,9 @@ import { getCurrentWindow } from "@tauri-apps/api/window";
 import { ask } from "@tauri-apps/plugin-dialog";
 import { createUniver, LocaleType } from "@univerjs/presets";
 import { UniverSheetsCorePreset } from "@univerjs/preset-sheets-core";
+import EditorToolbar from "../components/EditorToolbar.vue";
+import FloatingBar from "../components/FloatingBar.vue";
 import PageHeader from "../components/PageHeader.vue";
-import StatusLine from "../components/StatusLine.vue";
 import SheetsCoreZhCN from "@univerjs/preset-sheets-core/locales/zh-CN";
 import "@univerjs/preset-sheets-core/lib/index.css";
 
@@ -14,16 +15,16 @@ import { createEmptyWorkbook, exportXlsx, importXlsx, XlsxParseError } from "../
 import { getFileAdapter } from "../file";
 import { toUserMessage } from "../file/errors";
 import { closeDocument, documentState, markDirty, markSaved } from "../stores/document";
+import { touchRecent } from "../stores/recent";
+import { showToast } from "../stores/toast";
+import { confirmUnsaved } from "../stores/unsaved";
 
 const host = ref<HTMLDivElement | null>(null);
 const mode = ref<"preview" | "edit">("preview");
 const status = ref<"loading" | "ready" | "error">("loading");
 const error = ref("");
 const warnings = ref<string[]>([]);
-const parseMs = ref<number | null>(null);
-const renderMs = ref<number | null>(null);
 const saving = ref(false);
-const message = ref("");
 const unsupportedWarned = ref(false);
 
 type CreatedUniver = ReturnType<typeof createUniver>;
@@ -41,22 +42,21 @@ function noteInteraction(): void {
   userInteracted = true;
 }
 
-function confirmDiscard(messageText: string, okLabel: string): Promise<boolean> {
-  return ask(messageText, { title: "未保存", kind: "warning", okLabel, cancelLabel: "取消" });
+/** 返回 true 表示可以关闭（已保存或不保存）；false 表示用户取消或保存失败。 */
+async function closeIfSaved(): Promise<boolean> {
+  if (!documentState.dirty) return true;
+  const choice = await confirmUnsaved(documentState.name);
+  if (choice === "cancel") return false;
+  if (choice === "save") return save();
+  return true;
 }
 
 async function backToHome(): Promise<void> {
-  if (
-    documentState.dirty &&
-    !(await confirmDiscard("当前文件有未保存的修改，确定返回？", "返回"))
-  ) {
-    return;
-  }
+  if (!(await closeIfSaved())) return;
   closeDocument();
 }
 
 async function load(): Promise<void> {
-  const started = globalThis.performance.now();
   try {
     let snapshot;
     if (documentState.data) {
@@ -69,11 +69,9 @@ async function load(): Promise<void> {
       snapshot = createEmptyWorkbook(documentState.name);
       mode.value = "edit";
     }
-    parseMs.value = Math.round(globalThis.performance.now() - started);
     status.value = "ready";
     await nextTick();
 
-    const renderStarted = globalThis.performance.now();
     const created = createUniver({
       locale: LocaleType.ZH_CN,
       locales: { [LocaleType.ZH_CN]: SheetsCoreZhCN },
@@ -104,14 +102,12 @@ async function load(): Promise<void> {
       (window as unknown as { __univerAPI?: typeof created.univerAPI }).__univerAPI =
         created.univerAPI;
     }
-    renderMs.value = Math.round(globalThis.performance.now() - renderStarted);
   } catch (caught) {
     error.value =
       caught instanceof XlsxParseError
         ? caught.message
         : `无法解析 xlsx：${caught instanceof Error ? caught.message : String(caught)}`;
     status.value = "error";
-    parseMs.value = Math.round(globalThis.performance.now() - started);
   }
 }
 
@@ -125,8 +121,13 @@ function showPreview(): void {
   mode.value = "preview";
 }
 
-async function save(): Promise<void> {
-  if (saving.value || status.value !== "ready" || !documentState.handle || !workbook) return;
+function setMode(next: "edit" | "preview"): void {
+  if (next === "edit") showEdit();
+  else showPreview();
+}
+
+async function save(): Promise<boolean> {
+  if (saving.value || status.value !== "ready" || !documentState.handle || !workbook) return false;
 
   if (warnings.value.length > 0 && !unsupportedWarned.value) {
     const confirmed = await ask("检测到不支持的高级特性，保存后将丢失且不可恢复，确定继续？", {
@@ -135,19 +136,21 @@ async function save(): Promise<void> {
       okLabel: "保存",
       cancelLabel: "取消",
     });
-    if (!confirmed) return;
+    if (!confirmed) return false;
     unsupportedWarned.value = true;
   }
 
   saving.value = true;
-  message.value = "保存中…";
   try {
     const bytes = await exportXlsx(workbook.save());
     await (await getFileAdapter()).save(documentState.handle, bytes);
     markSaved();
-    message.value = `已保存 ${new Date().toLocaleTimeString()}`;
+    touchRecent(documentState.handle);
+    showToast("已保存", "success");
+    return true;
   } catch (caught) {
-    message.value = `保存失败：${toUserMessage(caught)}`;
+    showToast(`保存失败：${toUserMessage(caught)}`, "error");
+    return false;
   } finally {
     saving.value = false;
   }
@@ -158,12 +161,11 @@ onMounted(async () => {
 
   const win = getCurrentWindow();
   unlistenClose = await win.onCloseRequested(async (event) => {
-    if (!documentState.dirty || allowClose) return;
+    if (allowClose || !documentState.dirty) return;
     event.preventDefault();
-    if (await confirmDiscard("当前文件有未保存的修改，确定关闭应用？", "退出")) {
-      allowClose = true;
-      await win.destroy();
-    }
+    if (!(await closeIfSaved())) return;
+    allowClose = true;
+    await win.destroy();
   });
 
   backListener = await onBackButtonPress(() => {
@@ -187,39 +189,9 @@ onUnmounted(() => {
 });
 </script>
 
-
 <template>
   <main class="sheet-page ui-enter">
-    <PageHeader :title="documentState.name" :dirty="documentState.dirty" @back="backToHome">
-      <template #actions>
-        <div class="ui-segmented" role="group" aria-label="模式">
-          <button
-            type="button"
-            :disabled="status !== 'ready'"
-            :class="{ active: mode === 'preview' }"
-            @click="showPreview"
-          >
-            浏览
-          </button>
-          <button
-            type="button"
-            :disabled="status !== 'ready'"
-            :class="{ active: mode === 'edit' }"
-            @click="showEdit"
-          >
-            编辑
-          </button>
-        </div>
-        <button
-          type="button"
-          class="ui-text-btn"
-          :disabled="saving || status !== 'ready'"
-          @click="save"
-        >
-          保存
-        </button>
-      </template>
-    </PageHeader>
+    <PageHeader :title="documentState.name" :dirty="documentState.dirty" @back="backToHome" />
 
     <p v-if="warnings.length" class="ui-notice" data-testid="xlsx-warning">
       {{ warnings.join(" ") }}
@@ -234,16 +206,9 @@ onUnmounted(() => {
 
     <div v-show="status === 'ready'" ref="host" class="sheet-host"></div>
 
-    <StatusLine>
-      <template v-if="status === 'loading'">解析中…</template>
-      <template v-else-if="status === 'ready'">
-        解析 {{ parseMs }} ms<template v-if="renderMs !== null"> · 渲染 {{ renderMs }} ms</template>
-        <template v-if="message"> · {{ message }}</template>
-      </template>
-      <template v-else>
-        解析失败<template v-if="parseMs !== null"> · {{ parseMs }} ms</template>
-      </template>
-    </StatusLine>
+    <FloatingBar v-if="status === 'ready'" bottom="52px">
+      <EditorToolbar :mode="mode" :saving="saving" @update:mode="setMode" @save="save" />
+    </FloatingBar>
   </main>
 </template>
 
