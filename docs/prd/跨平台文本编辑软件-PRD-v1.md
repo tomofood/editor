@@ -358,7 +358,8 @@ editor/
 > - 浮动条改用 `FloatingBar`：桌面常显，Android 默认 58×58 胶囊、点按展开 353×58，正文底留白 120px。
 > - Windows：预览 720px、正文 16px；滚到底部最后一行距浮动条 72px。
 > - Android：滚到底部间距 56px；键盘弹出时 `innerHeight` 812→422，浮动条距键盘 44px。
-> - 键盘避让：Android 15+ 边到边下 `adjustResize`/`visualViewport` 均不生效，改由 `MainActivity.kt` 把 IME 高度转为内容区底部 padding。
+> - 键盘避让：Android 15+ 边到边下 `adjustResize`/`visualViewport`/`virtualKeyboard` 三条路径实测均拿不到键盘高度（0 或不变），改由 `MainActivity.kt` 把 IME 高度转为内容区底部 padding；该处理挂在 `android.R.id.content`，全局生效，txt/md 键盘态补测通过（状态栏在键盘之上、可滚动），pdf/pptx 不弹键盘不受影响。
+> - 按钮路径：保存停在原生确认弹窗、另存为 Markdown 停在目录选择弹窗（`hasFocus=false`），重组后点击仍绑定原函数；写入正确性仍由往返单测 + US-014 走查覆盖。
 > - 截图 `2026-12-13-us-019-docx-{windows,android,android-collapsed,android-bottom,android-keyboard-real}.png`。详见 `docs/notes/2026-12-13-us-019-docx.md`。
 
 ## 7. Agent 开发规范（红线）
