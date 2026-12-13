@@ -370,7 +370,7 @@ editor/
 > - 维持 `header: false`（US-007 既有决策，Univer 不渲染工具栏/公式栏），本次只统一页面 chrome 与底部标签栏；不改 Univer DOM、命令与交互。
 > - Univer 样式为 CSS class + CSS 变量（`--univer-*` 由注入的 `<style>` 提供），无需主题配置；仅标签栏 36px 高度等少数值用内联 style。
 > - Windows：header 48 / status 28 / 宿主 644；标签栏 36px 白底 + 1px 上边线；真实点击切换、公式 `=SUM(B3:B5)`=60、编辑置脏、保存弹窗、advanced.xlsx 警告条均通过。
-> - Android：header 56 / status 28 / 宿主 728；打开后 `dirty=false`；API 切换工作表正常。**369px 宽度下标签栏只显示「+」与列表图标，标签不可见且点按不切换**，判为 Univer 窄屏布局/交互问题（非本次 CSS 引入），留待 US-021 评估。
+> - Android：header 56 / status 28 / 宿主 728；打开后 `dirty=false`；API 切换工作表正常。369px 宽度下标签栏曾只显示「+」与列表图标、标签点按不切换，已由 **US-021** 判定为控件挤压并用纯 CSS 修复。
 > - 修正：打开即误显未保存红点（初始化 mutation 被计脏），改为用户交互后才计脏。
 > - 截图 `2026-12-13-us-020-xlsx-{windows,windows-edit,windows-warning,android,android-edit}.png`。详见 `docs/notes/2026-12-13-us-020-xlsx.md`。
 
