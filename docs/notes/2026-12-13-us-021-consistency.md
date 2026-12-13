@@ -6,8 +6,8 @@
 
 | 项目 | 结论 | 证据 |
 | --- | --- | --- |
-| 对比度 | **修正** | 三级文字 2.72→**4.51**（#9B9A97→#76746F），危险色 4.12→**4.70**（#D44C47→#CC3E39）；正文 11.84、次级 4.93、警告 5.0 原本达标 |
-| 44px 触控 | 通过 | 首页 10 个按钮、PDF 5 个、pptx 3 个、txt 2 个全部 ≥44；docx 胶囊/浮动条见 US-019；分段控件视觉 26、热区 44（US-018）。Univer 内部按钮（侧栏关闭 24、sheet 菜单项）属库自身 UI，不在本次范围 |
+| 对比度 | **修正（改 token 值，不改用途）** | `--ui-text-tertiary` 当前值 **#76746F**（原 #9B9A97），背景 #FBFBFA 上 **4.51:1**、白底 4.67:1；用途不变：行号槽、首页页脚/格式说明、PDF 标签。`--ui-danger` 当前值 **#CC3E39**（原 #D44C47），**4.70:1**。正文 11.84、次级 4.93、警告 5.0 原本达标 |
+| 44px 触控 | 通过（自有控件） | 首页 10 个按钮、PDF 5 个、pptx 3 个、txt 2 个全部 ≥44；docx 胶囊/浮动条见 US-019；分段控件视觉 26、热区 44（US-018）。`sidebar 关闭 24px` 等 Univer 内部按钮是**引擎既有行为**（库自带尺寸，本次重设计未改其 DOM/样式），不属于本次引入的回归 |
 | 焦点环 | 通过 | `base.css` 全局 `:focus-visible { outline: 2px solid var(--ui-focus) }`；`outline: none` 仅出现在 CodeMirror / Tiptap 编辑区，不作用于按钮 |
 | 横向滚动 | 通过 | Windows 7 页 `scrollWidth == clientWidth`；Android 首页/txt/pdf/pptx/xlsx 均无页面级横滚；xlsx 内 1 个 Univer 表格自身横向滚动容器属正常 |
 | 安全区 | 通过 | `PageHeader` 的 `padding-top: env(safe-area-inset-top)`、`StatusLine`/`FloatingBar` 的 `env(safe-area-inset-bottom)`；竖屏与横屏截图中状态栏/手势区均未遮挡内容 |
