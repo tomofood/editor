@@ -5,6 +5,8 @@ import { getCurrentWindow } from "@tauri-apps/api/window";
 import { ask } from "@tauri-apps/plugin-dialog";
 import { createUniver, LocaleType } from "@univerjs/presets";
 import { UniverSheetsCorePreset } from "@univerjs/preset-sheets-core";
+import PageHeader from "../components/PageHeader.vue";
+import StatusLine from "../components/StatusLine.vue";
 import SheetsCoreZhCN from "@univerjs/preset-sheets-core/locales/zh-CN";
 import "@univerjs/preset-sheets-core/lib/index.css";
 
@@ -31,6 +33,13 @@ let backListener: { unregister: () => Promise<void> } | undefined;
 let unlistenClose: (() => void) | undefined;
 let commandListener: { dispose: () => void } | undefined;
 let allowClose = false;
+// Univer 初始化阶段会派发内部 mutation，只有用户真正操作过才计入脏标记
+let userInteracted = false;
+let hostElement: HTMLDivElement | null = null;
+
+function noteInteraction(): void {
+  userInteracted = true;
+}
 
 function confirmDiscard(messageText: string, okLabel: string): Promise<boolean> {
   return ask(messageText, { title: "未保存", kind: "warning", okLabel, cancelLabel: "取消" });
@@ -83,9 +92,14 @@ async function load(): Promise<void> {
     commandListener = created.univerAPI.addEvent(
       created.univerAPI.Event.CommandExecuted,
       (event) => {
-        if (event.id.startsWith("sheet.mutation.")) markDirty();
+        if (userInteracted && event.id.startsWith("sheet.mutation.")) markDirty();
       },
     );
+    // 初始化阶段的内部命令会触发 mutation，打开后先清一次脏标记
+    markSaved();
+    hostElement = host.value;
+    hostElement?.addEventListener("pointerdown", noteInteraction, true);
+    hostElement?.addEventListener("keydown", noteInteraction, true);
     if (import.meta.env.DEV || import.meta.env.MODE === "e2e") {
       (window as unknown as { __univerAPI?: typeof created.univerAPI }).__univerAPI =
         created.univerAPI;
@@ -160,6 +174,9 @@ onMounted(async () => {
 onUnmounted(() => {
   unlistenClose?.();
   commandListener?.dispose();
+  hostElement?.removeEventListener("pointerdown", noteInteraction, true);
+  hostElement?.removeEventListener("keydown", noteInteraction, true);
+  hostElement = null;
   void backListener?.unregister();
   if (import.meta.env.DEV || import.meta.env.MODE === "e2e") {
     delete (window as unknown as { __univerAPI?: unknown }).__univerAPI;
@@ -170,44 +187,41 @@ onUnmounted(() => {
 });
 </script>
 
+
 <template>
-  <main class="sheet-page">
-    <header>
-      <button type="button" class="text-button" @click="backToHome">返回</button>
-      <strong class="title">{{ documentState.name }}</strong>
-      <div class="modes">
+  <main class="sheet-page ui-enter">
+    <PageHeader :title="documentState.name" :dirty="documentState.dirty" @back="backToHome">
+      <template #actions>
+        <div class="ui-segmented" role="group" aria-label="模式">
+          <button
+            type="button"
+            :disabled="status !== 'ready'"
+            :class="{ active: mode === 'preview' }"
+            @click="showPreview"
+          >
+            浏览
+          </button>
+          <button
+            type="button"
+            :disabled="status !== 'ready'"
+            :class="{ active: mode === 'edit' }"
+            @click="showEdit"
+          >
+            编辑
+          </button>
+        </div>
         <button
           type="button"
-          :disabled="status !== 'ready'"
-          :class="{ active: mode === 'preview' }"
-          @click="showPreview"
+          class="ui-text-btn"
+          :disabled="saving || status !== 'ready'"
+          @click="save"
         >
-          浏览
+          保存
         </button>
-        <button
-          type="button"
-          :disabled="status !== 'ready'"
-          :class="{ active: mode === 'edit' }"
-          @click="showEdit"
-        >
-          编辑
-        </button>
-      </div>
-      <button type="button" :disabled="saving || status !== 'ready'" @click="save">保存</button>
-    </header>
+      </template>
+    </PageHeader>
 
-    <p class="meta">
-      <span v-if="status === 'loading'">解析中…</span>
-      <span v-else-if="status === 'ready'">
-        解析 {{ parseMs }} ms<span v-if="renderMs !== null"> · 渲染 {{ renderMs }} ms</span>
-        <span v-if="message"> · {{ message }}</span>
-      </span>
-      <span v-else
-        >解析失败<span v-if="parseMs !== null"> · {{ parseMs }} ms</span></span
-      >
-    </p>
-
-    <p v-if="warnings.length" class="warning" data-testid="xlsx-warning">
+    <p v-if="warnings.length" class="ui-notice" data-testid="xlsx-warning">
       {{ warnings.join(" ") }}
     </p>
 
@@ -215,10 +229,21 @@ onUnmounted(() => {
 
     <div v-else-if="status === 'error'" class="state error" data-testid="xlsx-error">
       <p>{{ error }}</p>
-      <button type="button" @click="backToHome">返回首页</button>
+      <button type="button" class="ui-text-btn" @click="backToHome">返回首页</button>
     </div>
 
     <div v-show="status === 'ready'" ref="host" class="sheet-host"></div>
+
+    <StatusLine>
+      <template v-if="status === 'loading'">解析中…</template>
+      <template v-else-if="status === 'ready'">
+        解析 {{ parseMs }} ms<template v-if="renderMs !== null"> · 渲染 {{ renderMs }} ms</template>
+        <template v-if="message"> · {{ message }}</template>
+      </template>
+      <template v-else>
+        解析失败<template v-if="parseMs !== null"> · {{ parseMs }} ms</template>
+      </template>
+    </StatusLine>
   </main>
 </template>
 
@@ -230,66 +255,6 @@ onUnmounted(() => {
   background: var(--ui-bg);
   color: var(--ui-text);
   font-family: var(--font-sans);
-}
-header {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  padding: 10px 12px;
-  border-bottom: 1px solid var(--ui-border);
-}
-.title {
-  flex: 1;
-  overflow: hidden;
-  text-align: center;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-  font-size: 14px;
-  font-weight: 600;
-}
-button {
-  padding: 6px 12px;
-  font-size: 13px;
-  cursor: pointer;
-}
-button:disabled {
-  cursor: default;
-  opacity: 0.6;
-}
-.text-button {
-  border: none;
-  background: transparent;
-  color: var(--ui-text);
-}
-.modes {
-  display: flex;
-}
-.modes button {
-  border: 1px solid var(--ui-border);
-  background: var(--ui-bg);
-  color: var(--ui-text);
-}
-.modes button + button {
-  border-left: none;
-}
-.modes button.active {
-  background: var(--ui-text);
-  border-color: var(--ui-text);
-  color: var(--ui-surface);
-}
-.meta {
-  margin: 0;
-  padding: 6px 12px;
-  font-size: 12px;
-  color: var(--ui-text-secondary);
-}
-.warning {
-  margin: 0;
-  padding: 8px 12px;
-  font-size: 12px;
-  color: var(--ui-warning-text);
-  background: var(--ui-warning-bg);
-  border-bottom: 1px solid var(--ui-warning-border);
 }
 .state {
   flex: 1;
@@ -315,9 +280,20 @@ button:disabled {
   min-height: 0;
   position: relative;
   overflow: hidden;
+  background: var(--ui-bg);
 }
+
+/* Univer 宿主：去外框、跟随页面底色；不触碰内部 DOM 结构与命令 */
 .sheet-host :deep(.univer-container),
 .sheet-host :deep(.univer) {
   height: 100%;
+  background: transparent;
+}
+/* Univer 自带的底部标签栏（内联 height:36px）：只换底色与分隔线，不改高度 */
+.sheet-host :deep(footer section) {
+  background: var(--ui-surface);
+  border-top: 1px solid var(--ui-border);
+  box-shadow: none;
+  color: var(--ui-text-secondary);
 }
 </style>

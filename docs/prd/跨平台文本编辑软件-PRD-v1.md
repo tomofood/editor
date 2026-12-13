@@ -362,6 +362,18 @@ editor/
 > - 按钮路径：保存停在原生确认弹窗、另存为 Markdown 停在目录选择弹窗（`hasFocus=false`），重组后点击仍绑定原函数；写入正确性仍由往返单测 + US-014 走查覆盖。
 > - 截图 `2026-12-13-us-019-docx-{windows,android,android-collapsed,android-bottom,android-keyboard-real}.png`。详见 `docs/notes/2026-12-13-us-019-docx.md`。
 
+**US-020 xlsx 视觉弱化**（priority 19）
+验收：顶栏/页脚与全站统一、Univer 宿主去外框、标签栏与页面配色一致；打开、sheet 切换、公式、编辑、保存、警告条双端通过。
+
+> **US-020 notes（2026-12-13，Windows 通过 / Android 视觉通过、标签点按未通过）**
+>
+> - 维持 `header: false`（US-007 既有决策，Univer 不渲染工具栏/公式栏），本次只统一页面 chrome 与底部标签栏；不改 Univer DOM、命令与交互。
+> - Univer 样式为 CSS class + CSS 变量（`--univer-*` 由注入的 `<style>` 提供），无需主题配置；仅标签栏 36px 高度等少数值用内联 style。
+> - Windows：header 48 / status 28 / 宿主 644；标签栏 36px 白底 + 1px 上边线；真实点击切换、公式 `=SUM(B3:B5)`=60、编辑置脏、保存弹窗、advanced.xlsx 警告条均通过。
+> - Android：header 56 / status 28 / 宿主 728；打开后 `dirty=false`；API 切换工作表正常。**369px 宽度下标签栏只显示「+」与列表图标，标签不可见且点按不切换**，判为 Univer 窄屏布局/交互问题（非本次 CSS 引入），留待 US-021 评估。
+> - 修正：打开即误显未保存红点（初始化 mutation 被计脏），改为用户交互后才计脏。
+> - 截图 `2026-12-13-us-020-xlsx-{windows,windows-edit,windows-warning,android,android-edit}.png`。详见 `docs/notes/2026-12-13-us-020-xlsx.md`。
+
 ## 7. Agent 开发规范（红线）
 
 1. 严格按 US 顺序执行，一次只做一个故事；每个故事完成后：跑测试 → git commit（信息格式 `US-xxx: 标题`）→ 更新本文档 passes/notes。
