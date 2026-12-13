@@ -296,4 +296,17 @@ onUnmounted(() => {
   box-shadow: none;
   color: var(--ui-text-secondary);
 }
+/*
+ * 窄屏（≤600px）下 Univer 底部栏被缩放、计数、网格线三组控件挤压，
+ * 工作表标签只剩 1 个可见且无法点按；横屏（812px）正常，属控件挤压而非宽度不足。
+ * 这里隐藏标签组之外的三个分组，把宽度让给标签；桌面与横屏不受影响。
+ * 代价：窄屏下不显示缩放滑块、选区统计与网格线开关。
+ * 选择器只依赖 footer 结构与 role，属于纯 CSS 覆盖，不改 Univer 源码与命令。
+ */
+@media (max-width: 600px) {
+  .sheet-host :deep(footer > section > div:not(:has([role="tab"]))),
+  .sheet-host :deep(footer > section > section:not(:has([role="tab"]))) {
+    display: none;
+  }
+}
 </style>

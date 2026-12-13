@@ -374,6 +374,18 @@ editor/
 > - 修正：打开即误显未保存红点（初始化 mutation 被计脏），改为用户交互后才计脏。
 > - 截图 `2026-12-13-us-020-xlsx-{windows,windows-edit,windows-warning,android,android-edit}.png`。详见 `docs/notes/2026-12-13-us-020-xlsx.md`。
 
+**US-021 全站一致性检查与修正**（priority 20）
+验收：全站对比度、44px 触控、焦点环、横向滚动、安全区、浮层遮挡、双端字体间距、旧布局残留、data-testid 逐项检查；只修正问题，不引入新设计；xlsx 窄屏标签问题给出结论与决策。
+
+> **US-021 notes（2026-12-13，双端通过）**
+>
+> - 检查清单全部执行并留证：横向滚动 0、旧布局类 `.modes/.text-button/.meta` 为 0、data-testid 齐全、docx 底距 44–72px、PDF 底距 43px。
+> - 修正一：对比度。`--ui-text-tertiary` #9B9A97（2.72:1）→ #76746F（**4.51:1**）；`--ui-danger` #D44C47（4.12:1）→ #CC3E39（**4.70:1**）。
+> - 修正二：xlsx 窄屏标签。**结论=控件挤压**（横屏正常；竖屏注入隐藏缩放/计数/网格线后标签恢复且可切换）。**决策=修，纯 CSS**：≤600px 隐藏 footer 中标签组之外的 div/section。代价：窄屏不显示缩放、选区统计、网格线开关，≥601px 自动恢复。未用配置 API（静态、旋转不复原），未改 Univer 源码。
+> - 脏标记标准：打开后 `dirty` 必须为 false，初始化变更不计脏，仅用户交互后置脏；txt/md/docx/xlsx 实测均为 false。
+> - 确认项：xlsx 维持 `header:false`（无工具栏/公式栏）是 US-007 既有决策，本次未改变。
+> - 截图 `2026-12-13-us-021-xlsx-{tabs-fixed,tabs-switched,landscape}.png`。详见 `docs/notes/2026-12-13-us-021-consistency.md`。
+
 ## 7. Agent 开发规范（红线）
 
 1. 严格按 US 顺序执行，一次只做一个故事；每个故事完成后：跑测试 → git commit（信息格式 `US-xxx: 标题`）→ 更新本文档 passes/notes。

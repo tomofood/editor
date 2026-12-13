@@ -9,7 +9,7 @@
   /* 文本 */
   --ui-text: #37352f;
   --ui-text-secondary: #6f6e69;
-  --ui-text-tertiary: #9b9a97;
+  --ui-text-tertiary: #76746f;
 
   /* 线条与状态 */
   --ui-border: #e9e9e7;
@@ -18,7 +18,7 @@
   --ui-active: #edece8;
   --ui-selection: rgba(35, 131, 226, 0.14);
   --ui-focus: rgba(35, 131, 226, 0.45);
-  --ui-danger: #d44c47;
+  --ui-danger: #cc3e39;
   --ui-warning-bg: #fbf3db;
   --ui-warning-text: #8a6100;
   --ui-warning-border: #e5d5a8;
