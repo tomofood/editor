@@ -342,11 +342,13 @@ editor/
 **US-018 txt / md 编辑区重设计**（priority 17）
 验收：居中窄栏、去外框、弱化行号、底部状态栏、Notion 风预览；双端通过。
 
-> **US-018 notes（2026-12-12，Windows 完成 / Android 待补）**
+> **US-018 notes（2026-12-13，双端通过）**
 >
 > - 顶栏改用 `PageHeader`，状态移入 `StatusLine`；txt 700px / md 720px 窄栏，CodeMirror 去边框、行号 opacity .55。
 > - Windows：txt 列宽 700、gutter .55、无边框；md 预览 720、h1 28px、表格正常。
-> - Android：真机无线调试在验证时掉线，截图待补；**US-018 暂不判定通过**。详见 `docs/notes/2026-12-12-us-018-txt-md.md`。
+> - Android（真机 369×812，系统字体缩放 1.15）：txt/md padding 32/16/72、gutter .55、页面底色 #FBFBFA；md 预览 h1 32.2px、引用 2.77px、代码块 #F7F7F5、表格 hairline。
+> - 修正：粗指针下编辑/预览分段按钮视觉 26px，热区经 `::after` 扩到 44px（原先低于触控下限）。
+> - 截图 `2026-12-13-us-018-{txt,md}-android.png`。详见 `docs/notes/2026-12-12-us-018-txt-md.md`。
 
 ## 7. Agent 开发规范（红线）
 

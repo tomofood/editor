@@ -156,6 +156,15 @@ button:disabled {
     width: 44px;
     height: 44px;
   }
+  /* 分段按钮视觉保持紧凑，用伪元素把触控区扩到 44px 高 */
+  .ui-segmented button {
+    position: relative;
+  }
+  .ui-segmented button::after {
+    content: "";
+    position: absolute;
+    inset: -9px 0;
+  }
 }
 
 @media (prefers-reduced-motion: reduce) {
