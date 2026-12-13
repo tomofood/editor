@@ -67,6 +67,7 @@ button:disabled {
 .ui-text-btn {
   min-height: 32px;
   padding: 0 var(--space-2);
+  white-space: nowrap;
   border: none;
   border-radius: var(--radius-sm);
   background: transparent;
@@ -112,6 +113,7 @@ button:disabled {
 .ui-segmented button {
   min-height: 26px;
   padding: 0 10px;
+  white-space: nowrap;
   border: none;
   border-radius: 2px;
   background: transparent;

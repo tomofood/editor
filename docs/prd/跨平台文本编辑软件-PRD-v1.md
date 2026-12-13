@@ -350,6 +350,17 @@ editor/
 > - 修正：粗指针下编辑/预览分段按钮视觉 26px，热区经 `::after` 扩到 44px（原先低于触控下限）。
 > - 截图 `2026-12-13-us-018-{txt,md}-android.png`。详见 `docs/notes/2026-12-12-us-018-txt-md.md`。
 
+**US-019 docx 编辑区重设计**（priority 18）
+验收：顶栏只保留返回/文件名/脏标记，预览/编辑、另存为 Markdown、保存移入底部浮动条；桌面常显、Android 点按展开；滚动到底部最后一行不被遮挡；Android 键盘弹出时浮动条不被顶出屏幕或被键盘盖住；双端通过。
+
+> **US-019 notes（2026-12-13，双端通过）**
+>
+> - 浮动条改用 `FloatingBar`：桌面常显，Android 默认 58×58 胶囊、点按展开 353×58，正文底留白 120px。
+> - Windows：预览 720px、正文 16px；滚到底部最后一行距浮动条 72px。
+> - Android：滚到底部间距 56px；键盘弹出时 `innerHeight` 812→422，浮动条距键盘 44px。
+> - 键盘避让：Android 15+ 边到边下 `adjustResize`/`visualViewport` 均不生效，改由 `MainActivity.kt` 把 IME 高度转为内容区底部 padding。
+> - 截图 `2026-12-13-us-019-docx-{windows,android,android-collapsed,android-bottom,android-keyboard-real}.png`。详见 `docs/notes/2026-12-13-us-019-docx.md`。
+
 ## 7. Agent 开发规范（红线）
 
 1. 严格按 US 顺序执行，一次只做一个故事；每个故事完成后：跑测试 → git commit（信息格式 `US-xxx: 标题`）→ 更新本文档 passes/notes。

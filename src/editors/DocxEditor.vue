@@ -16,6 +16,10 @@ import { tiptapExtensions } from "../converters/tiptapExtensions";
 import { convertHtmlToMarkdown, toAssetFolderName } from "../converters/docxToMarkdown";
 import { getFileAdapter } from "../file";
 import { toUserMessage } from "../file/errors";
+import AppIcon from "../components/AppIcon.vue";
+import FloatingBar from "../components/FloatingBar.vue";
+import PageHeader from "../components/PageHeader.vue";
+import StatusLine from "../components/StatusLine.vue";
 import { closeDocument, documentState, markDirty, markSaved } from "../stores/document";
 
 const host = ref<HTMLDivElement | null>(null);
@@ -28,6 +32,9 @@ const parseMs = ref<number | null>(null);
 const saving = ref(false);
 const exporting = ref(false);
 const message = ref("");
+
+const coarse = typeof window !== "undefined" && window.matchMedia("(pointer: coarse)").matches;
+const expanded = ref(!coarse);
 
 let editor: Editor | null = null;
 let initialJson: JSONContent = { type: "doc", content: [{ type: "paragraph" }] };
@@ -205,54 +212,14 @@ onUnmounted(() => {
 </script>
 
 <template>
-  <main class="docx-page">
-    <header>
-      <button type="button" class="text-button" @click="backToHome">返回</button>
-      <strong class="title">
-        <span v-if="documentState.dirty" class="dirty" title="未保存">●</span>
-        {{ documentState.name }}
-      </strong>
-      <div class="modes">
-        <button
-          type="button"
-          :disabled="status !== 'ready'"
-          :class="{ active: mode === 'preview' }"
-          @click="showPreview"
-        >
-          预览
-        </button>
-        <button
-          type="button"
-          :disabled="status !== 'ready'"
-          :class="{ active: mode === 'edit' }"
-          @click="showEdit"
-        >
-          编辑
-        </button>
-      </div>
-      <button type="button" :disabled="exporting || status !== 'ready'" @click="exportMarkdown">
-        另存为 Markdown
-      </button>
-      <button type="button" :disabled="saving || status !== 'ready'" @click="save">保存</button>
-    </header>
-
-    <p class="meta">
-      <span v-if="status === 'loading'">解析中…</span>
-      <span v-else-if="status === 'ready'">
-        加载 {{ parseMs }} ms
-        <span v-if="warnings.length"> · {{ warnings.length }} 条解析提示</span>
-        <span v-if="message"> · {{ message }}</span>
-      </span>
-      <span v-else
-        >解析失败<span v-if="parseMs !== null"> · {{ parseMs }} ms</span></span
-      >
-    </p>
+  <main class="docx-page ui-enter">
+    <PageHeader :title="documentState.name" :dirty="documentState.dirty" @back="backToHome" />
 
     <div v-if="status === 'loading'" class="state">正在解析 docx…</div>
 
     <div v-else-if="status === 'error'" class="state error" data-testid="docx-error">
       <p>{{ error }}</p>
-      <button type="button" @click="backToHome">返回首页</button>
+      <button type="button" class="ui-text-btn" @click="backToHome">返回首页</button>
     </div>
 
     <div v-else class="body">
@@ -267,6 +234,51 @@ onUnmounted(() => {
       <!-- eslint-enable vue/no-v-html -->
       <div v-show="mode === 'edit'" ref="host" class="editor-host"></div>
     </div>
+
+    <FloatingBar v-if="status === 'ready'" bottom="calc(var(--statusbar-h) + 16px)">
+      <button
+        v-if="!expanded"
+        type="button"
+        class="ui-icon-btn"
+        aria-label="更多操作"
+        @click="expanded = true"
+      >
+        <AppIcon name="more" :size="18" />
+      </button>
+      <template v-else>
+        <div class="ui-segmented" role="group" aria-label="模式">
+          <button type="button" :class="{ active: mode === 'preview' }" @click="showPreview">
+            预览
+          </button>
+          <button type="button" :class="{ active: mode === 'edit' }" @click="showEdit">编辑</button>
+        </div>
+        <button type="button" class="ui-text-btn" :disabled="exporting" @click="exportMarkdown">
+          另存为 Markdown
+        </button>
+        <button type="button" class="ui-text-btn" :disabled="saving" @click="save">保存</button>
+        <button
+          v-if="coarse"
+          type="button"
+          class="ui-icon-btn"
+          aria-label="收起工具条"
+          @click="expanded = false"
+        >
+          <AppIcon name="close" :size="16" />
+        </button>
+      </template>
+    </FloatingBar>
+
+    <StatusLine>
+      <template v-if="status === 'loading'">解析中…</template>
+      <template v-else-if="status === 'ready'">
+        加载 {{ parseMs }} ms
+        <template v-if="warnings.length"> · {{ warnings.length }} 条解析提示</template>
+        <template v-if="message"> · {{ message }}</template>
+      </template>
+      <template v-else>
+        解析失败<template v-if="parseMs !== null"> · {{ parseMs }} ms</template>
+      </template>
+    </StatusLine>
   </main>
 </template>
 
@@ -278,62 +290,6 @@ onUnmounted(() => {
   background: var(--ui-bg);
   color: var(--ui-text);
   font-family: var(--font-sans);
-}
-header {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  padding: 10px 12px;
-  border-bottom: 1px solid var(--ui-border);
-}
-.title {
-  flex: 1;
-  overflow: hidden;
-  text-align: center;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-  font-size: 14px;
-  font-weight: 600;
-}
-.dirty {
-  margin-right: 4px;
-  color: var(--ui-danger);
-}
-button {
-  padding: 6px 12px;
-  font-size: 13px;
-  cursor: pointer;
-}
-button:disabled {
-  cursor: default;
-  opacity: 0.6;
-}
-.text-button {
-  border: none;
-  background: transparent;
-  color: var(--ui-text);
-}
-.modes {
-  display: flex;
-}
-.modes button {
-  border: 1px solid var(--ui-border);
-  background: var(--ui-bg);
-  color: var(--ui-text);
-}
-.modes button + button {
-  border-left: none;
-}
-.modes button.active {
-  background: var(--ui-text);
-  border-color: var(--ui-text);
-  color: var(--ui-surface);
-}
-.meta {
-  margin: 0;
-  padding: 6px 12px;
-  font-size: 12px;
-  color: var(--ui-text-secondary);
 }
 .state {
   flex: 1;
@@ -358,21 +314,24 @@ button:disabled {
   flex: 1;
   min-height: 0;
   display: flex;
+  justify-content: center;
 }
 .preview,
 .editor-host {
-  flex: 1;
+  width: min(var(--content-max), 100%);
   min-height: 0;
   overflow: auto;
 }
 .preview {
-  padding: 24px 40px 64px;
+  padding: 56px 24px 120px;
+  font-size: 16px;
   line-height: 1.7;
 }
 .editor-host :deep(.tiptap) {
   min-height: 100%;
-  padding: 24px 40px 64px;
+  padding: 56px 24px 120px;
   outline: none;
+  font-size: 16px;
   line-height: 1.7;
 }
 .docx-body :deep(h1),
@@ -438,5 +397,13 @@ button:disabled {
 .editor-host :deep(a) {
   color: var(--ui-text);
   text-decoration: none;
+}
+@media (max-width: 600px) {
+  .preview {
+    padding: 32px 16px 120px;
+  }
+  .editor-host :deep(.tiptap) {
+    padding: 32px 16px 120px;
+  }
 }
 </style>
