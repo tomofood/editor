@@ -211,6 +211,7 @@ editor/
 > - 首次保存：点击保存弹出原生“复杂版式可能丢失”确认；自动化无法点击确认按钮，取消会中止保存，最终确认需人工。
 > - 内存（同一份 `large-0.83mb.docx`，888,782 B）：应用内预览 690 ms / 47,573,783 B；Tiptap 初始化 1,572 ms、峰值 50,734,060 B（+3.16 MB）；导出峰值 76,675,186 B（+24.06 MB）；Node 峰值工作集 105.8 MiB。详见 `docs/notes/2026-12-10-us-006-docx-编辑.md`。
 > - 限制：WPS 无修复提示已由用户 2026-12-12 目视确认；Android 含图 docx 打开→编辑→保存→再打开已通过（2026-12-12，B1 关闭）。
+> - 2026-12-14 扩展：编辑区新增格式栏与页内查找，导出映射字体/字号/下划线/对齐/行距，见 US-022「后续调整」。
 > - 承接：远程图片导出的错误文案在 US-014 统一为用户可读提示；Android 验证为临时豁免，真机恢复后补含图 docx 编辑往返抽查（见 `docs/notes/2026-12-10-us-006-docx-编辑.md`）。
 
 ### M3 Excel 能力
@@ -387,7 +388,7 @@ editor/
 > - 截图 `2026-12-13-us-021-xlsx-{tabs-fixed,tabs-switched,landscape}.png`。详见 `docs/notes/2026-12-13-us-021-consistency.md`。
 
 **US-022 品牌更名与首页/工具栏统一**（priority 21）
-验收：应用更名 simpleOffice 并更换图标（Windows/Android）；首页只保留“新建”“打开”两个入口并展示最近文件（上限 8 条、可单条移除与清空、不可用时给出可读提示）；六种文档的工具栏统一为底部浮动条且选中态明显；移除各页底部状态提示（PDF 加载耗时保留在工具栏）；移除 pptx「简化视图」标注与说明条、PDF 顶部「浏览」标签；未保存返回/关窗统一为“保存/不保存/取消”三按钮对话框，保存失败不退出；Typecheck、单测、构建通过。
+验收：应用更名 simpleOffice 并更换图标（Windows/Android）；首页只保留“新建”“打开”两个入口并展示最近文件（上限 8 条、可单条移除与清空、不可用时给出可读提示）；六种文档的工具栏统一为底部浮动条且选中态明显；移除各页底部状态提示（PDF 加载耗时于 2026-12-14 一并移除）；移除 pptx「简化视图」标注与说明条、PDF 顶部「浏览」标签；未保存返回/关窗统一为“保存/不保存/取消”三按钮对话框，保存失败不退出；Typecheck、单测、构建通过。
 
 > **US-022 notes（2026-12-13，Windows 通过 / Android 待补）**
 >
@@ -400,6 +401,16 @@ editor/
 > - Windows 验证：首页（桌面/窄屏）、txt/md（编辑/预览）、docx、xlsx、PDF、pptx、未保存对话框截图核对；`npm run typecheck`、`npm run test`（84 项）、`npm run lint`、`npm run build` 通过。
 > - Android：当前 `adb devices` 无设备，真机验证（首页最近、SAF 重开、三按钮对话框、图标）待补；代码路径与桌面共用，SAF 读取已有单测覆盖。
 > - 详见 `docs/notes/2026-12-13-us-022-simpleoffice-home.md`。
+
+> **后续调整（2026-12-14）**
+>
+> - PDF 工具栏移除“加载 x ms · 渲染 y ms”，`PdfViewer` 不再记录 `loadMs` / `renderMs`。
+> - docx 顶部解析提示条移除：mammoth 的“未识别元素”类提示不再展示；转换层仍返回 `warnings` 供单测。
+> - “打开”对话框记忆上次目录：`src/stores/lastDir.ts`（`localStorage` 键 `simpleoffice.lastdir.v1`）+ `OpenFileOptions.defaultPath`；仅桌面生效，SAF 由系统记忆。
+> - docx 编辑新增格式栏（字体/字号/加粗/斜体/下划线/标题 1–3/有序无序列表/对齐/行距）与页内查找（Ctrl+F，命中高亮 + 上一个/下一个）；导出同步写入字体、字号、下划线、对齐、行距。
+> - 已知限制：mammoth 导入不保留字体族/字号/对齐/行距，因此“设置后保存、在本应用重新打开”看不到这些样式（文件本身有，Word/WPS 正常）。
+> - 新增依赖：`@tiptap/extension-text-align`、`@tiptap/extension-underline`（均 2.27.3，官方包）；字体/行距为自研扩展 `src/converters/richText.ts`。
+> - 详见 `docs/notes/2026-12-14-docx-格式栏与查找.md`。
 
 ## 7. Agent 开发规范（红线）
 

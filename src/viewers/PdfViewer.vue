@@ -17,8 +17,6 @@ const error = ref("");
 const pageCount = ref(0);
 const pageNumber = ref(1);
 const scale = ref(1);
-const renderMs = ref<number | null>(null);
-const loadMs = ref<number | null>(null);
 
 let pdf: PDFDocumentProxy | null = null;
 let destroyTask: (() => Promise<void>) | null = null;
@@ -40,7 +38,6 @@ function fitScale(width: number): number {
 async function render(): Promise<void> {
   if (!pdf || !canvas.value) return;
   renderTask?.cancel();
-  const started = globalThis.performance.now();
   const page = await pdf.getPage(pageNumber.value);
   const viewport = page.getViewport({ scale: scale.value });
   const outputScale = Math.min(globalThis.devicePixelRatio || 1, 2);
@@ -58,14 +55,12 @@ async function render(): Promise<void> {
   renderTask = task;
   try {
     await task.promise;
-    renderMs.value = Math.round(globalThis.performance.now() - started);
   } catch (caught) {
     if ((caught as { name?: string })?.name !== "RenderingCancelledException") throw caught;
   }
 }
 
 async function load(): Promise<void> {
-  const started = globalThis.performance.now();
   try {
     if (!documentState.data) {
       throw new PdfLoadError("empty", "文件为空，无法打开 PDF。");
@@ -76,7 +71,6 @@ async function load(): Promise<void> {
     destroyTask = loaded.destroy;
     pageCount.value = loaded.pageCount;
     pageNumber.value = 1;
-    loadMs.value = Math.round(globalThis.performance.now() - started);
     status.value = "ready";
     await nextTick();
     const probe = await pdf.getPage(1);
@@ -88,7 +82,6 @@ async function load(): Promise<void> {
         ? caught.message
         : `无法打开 PDF：${caught instanceof Error ? caught.message : String(caught)}`;
     status.value = "error";
-    loadMs.value = Math.round(globalThis.performance.now() - started);
   }
 }
 
@@ -190,9 +183,6 @@ onUnmounted(() => {
         >
           <AppIcon name="zoom-in" />
         </button>
-        <span v-if="loadMs !== null" class="bar-meta">
-          加载 {{ loadMs }} ms<span v-if="renderMs !== null"> · 渲染 {{ renderMs }} ms</span>
-        </span>
       </FloatingBar>
     </template>
   </main>
@@ -252,17 +242,6 @@ onUnmounted(() => {
   height: 16px;
   margin: 0 var(--space-1);
   background: var(--ui-border);
-}
-.bar-meta {
-  margin-left: var(--space-2);
-  font-size: 12px;
-  color: var(--ui-text-tertiary);
-  white-space: nowrap;
-}
-@media (max-width: 720px) {
-  .bar-meta {
-    display: none;
-  }
 }
 .state {
   flex: 1;

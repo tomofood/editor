@@ -9,6 +9,7 @@ import {
   HeadingLevel,
   ImageRun,
   LevelFormat,
+  LineRuleType,
   Packer,
   Paragraph,
   Table,
@@ -116,6 +117,53 @@ export function docxHtmlToJson(html: string): JSONContent {
   return generateJSON(html, tiptapExtensions) as JSONContent;
 }
 
+/** 字号转 docx 的半磅值：px 按 96dpi 折算 pt，pt 直接使用。 */
+function parseFontSize(value: unknown): number | null {
+  if (typeof value !== "string") return null;
+  const match = /^([\d.]+)\s*(px|pt)?$/i.exec(value.trim());
+  if (!match) return null;
+  const amount = Number(match[1]);
+  if (!Number.isFinite(amount) || amount <= 0) return null;
+  const pt = (match[2] ?? "px").toLowerCase() === "pt" ? amount : amount * 0.75;
+  return Math.max(2, Math.round(pt * 2));
+}
+
+/** 行内字体族与字号来自 fontStyle 标记。 */
+function fontRunOptions(node: JSONContent): { font?: object; size?: number } {
+  const mark = node.marks?.find((item) => item.type === "fontStyle");
+  const family = typeof mark?.attrs?.fontFamily === "string" ? mark.attrs.fontFamily : "";
+  const size = parseFontSize(mark?.attrs?.fontSize);
+  return {
+    ...(family ? { font: { ascii: family, eastAsia: family, hAnsi: family } } : {}),
+    ...(size ? { size } : {}),
+  };
+}
+
+/** 段落对齐与行距来自 textAlign / lineHeight 属性。 */
+function paragraphLayout(node: JSONContent): {
+  alignment?: (typeof AlignmentType)[keyof typeof AlignmentType];
+  spacing?: { line: number; lineRule: (typeof LineRuleType)[keyof typeof LineRuleType] };
+} {
+  const align = node.attrs?.textAlign;
+  const alignment =
+    align === "center"
+      ? AlignmentType.CENTER
+      : align === "right"
+        ? AlignmentType.RIGHT
+        : align === "justify"
+          ? AlignmentType.JUSTIFIED
+          : undefined;
+  const lineHeight = Number(node.attrs?.lineHeight);
+  const spacing =
+    Number.isFinite(lineHeight) && lineHeight > 0
+      ? { line: Math.round(240 * lineHeight), lineRule: LineRuleType.AUTO }
+      : undefined;
+  return {
+    ...(alignment ? { alignment } : {}),
+    ...(spacing ? { spacing } : {}),
+  };
+}
+
 function inlineRuns(nodes: JSONContent[] | undefined, forceBold = false): TextRun[] {
   const runs: TextRun[] = [];
   for (const node of nodes ?? []) {
@@ -126,6 +174,8 @@ function inlineRuns(nodes: JSONContent[] | undefined, forceBold = false): TextRu
           text: node.text ?? "",
           bold: forceBold || marks.has("bold"),
           italics: marks.has("italic"),
+          ...(marks.has("underline") ? { underline: {} } : {}),
+          ...fontRunOptions(node),
           ...(marks.has("code") ? { font: "Consolas" } : {}),
         }),
       );
@@ -178,6 +228,7 @@ function buildList(
         paragraphs.push(
           new Paragraph({
             children: inlineRuns(child.content),
+            ...paragraphLayout(child),
             ...(kind === "bullet"
               ? { bullet: { level: safeLevel } }
               : { numbering: { reference: ORDERED_LIST_REFERENCE, level: safeLevel } }),
@@ -219,13 +270,14 @@ function buildBlocks(nodes: JSONContent[] | undefined): (Paragraph | Table)[] {
   for (const node of nodes ?? []) {
     switch (node.type) {
       case "paragraph":
-        blocks.push(new Paragraph({ children: inlineRuns(node.content) }));
+        blocks.push(new Paragraph({ children: inlineRuns(node.content), ...paragraphLayout(node) }));
         break;
       case "heading":
         blocks.push(
           new Paragraph({
             heading: headingLevel(node.attrs?.level),
             children: inlineRuns(node.content),
+            ...paragraphLayout(node),
           }),
         );
         break;

@@ -44,6 +44,19 @@ describe("DesktopFileAdapter", () => {
     expect(new TextDecoder().decode(result?.data)).toBe("你好");
   });
 
+  it("传入 defaultPath 时作为打开对话框的初始目录", async () => {
+    io.openDialog.mockResolvedValue(null);
+
+    await adapter.open({ defaultPath: "E:/docs" });
+
+    expect(io.openDialog).toHaveBeenCalledWith({
+      multiple: false,
+      directory: false,
+      filters: undefined,
+      defaultPath: "E:/docs",
+    });
+  });
+
   it("文件不存在时抛 not-found", async () => {
     io.openDialog.mockResolvedValue("C:\\docs\\missing.txt");
     io.readFile.mockRejectedValue(new Error("No such file or directory (os error 2)"));

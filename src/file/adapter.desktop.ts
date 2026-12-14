@@ -84,6 +84,7 @@ export class DesktopFileAdapter implements FileAdapter {
       multiple: false,
       directory: false,
       filters: toDialogFilters(options?.filters),
+      ...(options?.defaultPath ? { defaultPath: options.defaultPath } : {}),
     });
     if (typeof selected !== "string") return null;
 

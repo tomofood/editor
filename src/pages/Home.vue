@@ -22,6 +22,7 @@ import {
   openDocument,
   type DocumentFormat,
 } from "../stores/document";
+import { getLastDir, rememberLocation } from "../stores/lastDir";
 import { clearRecent, recentState, removeRecent, touchRecent } from "../stores/recent";
 
 const busy = ref(false);
@@ -113,11 +114,16 @@ function routeOpen(handle: FileHandle, data: ArrayBuffer): void {
     openBinaryDocument(handle, data);
   }
   touchRecent(handle);
+  rememberLocation(handle);
 }
 
 function openAny(): Promise<void> {
   return run("打开", async () => {
-    const opened = await (await getFileAdapter()).open({ filters: ALL_OPEN_FILTERS });
+    const lastDir = getLastDir();
+    const opened = await (await getFileAdapter()).open({
+      filters: ALL_OPEN_FILTERS,
+      ...(lastDir ? { defaultPath: lastDir } : {}),
+    });
     if (!opened) return;
     assertOpenableSize(opened.data);
     routeOpen(opened.handle, opened.data);

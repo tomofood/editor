@@ -18,6 +18,10 @@ export type IconName =
   | "pdf"
   | "zoom-in"
   | "zoom-out"
+  | "bold"
+  | "italic"
+  | "underline"
+  | "search"
   | "check";
 
 const props = withDefaults(defineProps<{ name: IconName; size?: number }>(), {
@@ -41,6 +45,10 @@ const ICONS: Record<IconName, string[]> = {
   pdf: ["M6 2h8l4 4v16H6z", "M14 2v5h5", "M9 17v-6h2a2 2 0 0 1 0 4H9", "M14 17v-6h2.5"],
   "zoom-in": ["M11 4a7 7 0 1 0 0 14 7 7 0 0 0 0-14z", "M20 20l-3.5-3.5", "M11 8v6", "M8 11h6"],
   "zoom-out": ["M11 4a7 7 0 1 0 0 14 7 7 0 0 0 0-14z", "M20 20l-3.5-3.5", "M8 11h6"],
+  bold: ["M7 5h6a4 4 0 0 1 0 8H7z", "M7 13h7a4 4 0 0 1 0 8H7z"],
+  italic: ["M10 5h8", "M6 21h8", "M15 5l-4 16"],
+  underline: ["M7 4v7a5 5 0 0 0 10 0V4", "M6 20h12"],
+  search: ["M11 4a7 7 0 1 0 0 14 7 7 0 0 0 0-14z", "M20 20l-3.5-3.5"],
   check: ["M5 12l5 5 9-10"],
 };
 

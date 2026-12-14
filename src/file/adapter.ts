@@ -22,6 +22,8 @@ export interface FileFilter {
 
 export interface OpenFileOptions {
   filters?: FileFilter[];
+  /** 打开对话框的初始目录；仅桌面端生效，SAF 忽略。 */
+  defaultPath?: string;
 }
 
 export interface CreateFileOptions {
