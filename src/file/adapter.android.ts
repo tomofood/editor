@@ -148,6 +148,13 @@ export class AndroidFileAdapter implements FileAdapter {
     }
   }
 
+  async resolveStartup(uri: string): Promise<FileHandle | null> {
+    // 文件管理器通过 VIEW intent 传入 content://；部分旧应用传 file://。
+    if (!/^(content|file):\/\//i.test(uri)) return null;
+    const fsUri: FsUri = { uri, documentTopTreeUri: null };
+    return { kind: "saf", uri, name: await this.nameOf(fsUri), persisted: false };
+  }
+
   async create(options: CreateFileOptions): Promise<FileHandle | null> {
     const uri = await this.io.showSaveFilePicker(
       options.suggestedName,
@@ -286,7 +293,12 @@ export class AndroidFileAdapter implements FileAdapter {
     try {
       return await this.io.getName(uri);
     } catch {
-      return uri.uri.split("/").pop() || uri.uri;
+      const tail = uri.uri.split("/").pop() || uri.uri;
+      try {
+        return decodeURIComponent(tail);
+      } catch {
+        return tail;
+      }
     }
   }
 

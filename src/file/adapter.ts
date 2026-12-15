@@ -76,6 +76,12 @@ export interface FileAdapter {
   /** 按已有句柄重新读取（最近文件重开）；授权失效抛 FileAccessError。 */
   read(handle: FileHandle): Promise<ArrayBuffer>;
 
+  /**
+   * 把系统“打开方式”传入的地址解析为句柄（Windows 文件路径 / Android content URI）。
+   * 来源不受支持返回 null；扩展名与大小校验由调用方负责。
+   */
+  resolveStartup(uri: string): Promise<FileHandle | null>;
+
   /** 选择导出目录（用户取消返回 null）；目录内可创建子目录与文件。 */
   pickDirectory(): Promise<DirectoryHandle | null>;
 

@@ -47,6 +47,15 @@ function joinPath(base: string, relative: string): string {
   return `${normalizePath(base)}/${clean}`;
 }
 
+function fromFileUri(uri: string): string {
+  try {
+    const path = decodeURIComponent(new URL(uri).pathname);
+    return /^\/[A-Za-z]:/.test(path) ? path.slice(1) : path;
+  } catch {
+    return uri;
+  }
+}
+
 function parentPath(path: string): string {
   const index = path.lastIndexOf("/");
   return index <= 0 ? path : path.slice(0, index);
@@ -97,6 +106,13 @@ export class DesktopFileAdapter implements FileAdapter {
     } catch (error) {
       throw mapFsError(error, selected);
     }
+  }
+
+  async resolveStartup(uri: string): Promise<FileHandle | null> {
+    // 桌面端只接受文件路径；content:// 是 Android 的来源。
+    if (/^(content|https?):/i.test(uri)) return null;
+    const path = uri.startsWith("file://") ? fromFileUri(uri) : uri;
+    return { kind: "path", path, name: baseName(path) };
   }
 
   async create(options: CreateFileOptions): Promise<FileHandle | null> {

@@ -412,6 +412,33 @@ editor/
 > - 新增依赖：`@tiptap/extension-text-align`、`@tiptap/extension-underline`（均 2.27.3，官方包）；字体/行距为自研扩展 `src/converters/richText.ts`。
 > - 详见 `docs/notes/2026-12-14-docx-格式栏与查找.md`。
 
+**US-023 系统文件关联（默认打开方式）**（priority 22）
+验收：安装包在 Windows 注册 txt/md/docx/xlsx/pptx/pdf 的“打开方式”候选（HKCU，无需管理员），用户在“默认应用”里可把
+simpleOffice 设为默认；双击已关联文件时应用直接打开该文档（无文件时不闪首页）。Android 端重新构建安装后，文件管理器
+“打开方式”出现 simpleOffice，冷启动与已运行两种情况下都能打开 txt/docx 等已关联格式；不支持的类型给出可读提示。
+不登记 .doc/.xls/.ppt 旧格式；不引入新依赖；Typecheck、单测、双端构建通过。
+
+> **US-023 notes（2026-12-14，Windows 程序层通过 / 安装包与 Android 待验）**
+>
+> - **PRD 归属**：用户 2026-12-14 确认本需求进 PRD，新增 US-023（priority 22），不并入 US-022；US-010/US-012 编号规则不受影响。
+> - 注册：`bundle.fileAssociations` 6 条（txt/md/docx/xlsx/pptx/pdf），全部带 `mimeType`；PDF/pptx 为 Viewer。
+>   不登记 .doc/.xls/.ppt；Android 的 intent-filter 由 `tauri-build` 在构建期注入（`tauri-file-associations` 标记）。
+> - 接收：Windows 走 `std::env::args_os()`（存在 + 受支持扩展名才入队）；Android 走 `RunEvent::Opened` 入同一队列，
+>   `take_pending_open` 一次取空；`open-file` 事件只作提示，冷启动不丢请求。
+> - **fs scope**：命令行路径不在 fs 插件静态 scope 内，首轮实测 `forbidden path`；改为 setup 中 `app.fs_scope().allow_file(path)`，
+>   读写仍复用 `FileAdapter`，不扩大全局 scope。
+> - 前端：`stores/openFile.ts`（`routeOpen`/`openByHandle`）由首页与启动打开共用；`stores/startupOpen.ts` 取队列并打开；
+>   `App.vue` 先注册监听再取队列，取完才渲染，无首页闪现。
+> - Windows 程序层实测（release exe + CDP 读 DOM）：`sample.docx` 直接进 docx 编辑器、`中文.txt` 进文本编辑器、
+>   无参数回首页；两个文件均进入“最近”。`npm run typecheck`、`npm run test`（98 项）、`npm run lint` 通过。
+> - 安装包：`src-tauri/target/release/bundle/nsis/simpleOffice_0.2.0_x64-setup.exe` 已生成（NSIS 3.13 缓存为手工放置：
+>   本机直连 GitHub 仅约 3 KB/s，构建时下载会卡住）。**注册表关联与“默认应用”列表需安装后验证，尚未执行**；
+>   安装会写入 HKCU 关联，需用户确认后手动安装。
+> - Android：`adb devices` 无设备，intent-filter 注入与真机冷启动/后台打开均待验；代码路径与桌面共用（`resolveStartup` 已有单测）。
+> - 已知限制：Windows 需在“设置 → 默认应用”手动选一次；未引入 single-instance，第二个文件会新开进程；
+>   Android intent 授权为临时授权，写“最近文件”后重启需重新选择，保存回原文件多为只读（提示另存）。
+> - 详见 `docs/notes/2026-12-14-us-023-默认应用.md` 与 `docs/notes/2026-12-14-默认应用方案.md`。
+
 ## 7. Agent 开发规范（红线）
 
 1. 严格按 US 顺序执行，一次只做一个故事；每个故事完成后：跑测试 → git commit（信息格式 `US-xxx: 标题`）→ 更新本文档 passes/notes。

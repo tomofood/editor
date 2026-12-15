@@ -249,4 +249,22 @@ describe("AndroidFileAdapter", () => {
       ),
     ).resolves.toBeNull();
   });
+
+  it("resolveStartup 用 getName 解析 content URI，不持久化授权", async () => {
+    const uri = "content://com.android.externalstorage.documents/document/primary%3ADownload%2F%E6%A0%B7%E4%BE%8B.docx";
+    io.getName.mockResolvedValue("样例.docx");
+
+    await expect(adapter.resolveStartup(uri)).resolves.toEqual({
+      kind: "saf",
+      uri,
+      name: "样例.docx",
+      persisted: false,
+    });
+    expect(io.persistPickerUriPermission).not.toHaveBeenCalled();
+  });
+
+  it("resolveStartup 拒绝桌面路径与其它协议", async () => {
+    await expect(adapter.resolveStartup("C:\\docs\\a.txt")).resolves.toBeNull();
+    await expect(adapter.resolveStartup("https://example.com/a.pdf")).resolves.toBeNull();
+  });
 });

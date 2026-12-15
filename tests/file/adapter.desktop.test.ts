@@ -193,4 +193,22 @@ describe("DesktopFileAdapter", () => {
       ),
     ).rejects.toMatchObject({ code: "unsupported" });
   });
+
+  it("resolveStartup 用命令行路径生成句柄，拒绝 content URI", async () => {
+    await expect(adapter.resolveStartup("C:\\docs\\样例.docx")).resolves.toEqual({
+      kind: "path",
+      path: "C:\\docs\\样例.docx",
+      name: "样例.docx",
+    });
+    await expect(adapter.resolveStartup("content://doc/1")).resolves.toBeNull();
+    await expect(adapter.resolveStartup("https://example.com/a.txt")).resolves.toBeNull();
+  });
+
+  it("resolveStartup 支持 file:// 地址并还原盘符", async () => {
+    await expect(adapter.resolveStartup("file:///C:/docs/a%20b.txt")).resolves.toEqual({
+      kind: "path",
+      path: "C:/docs/a b.txt",
+      name: "a b.txt",
+    });
+  });
 });

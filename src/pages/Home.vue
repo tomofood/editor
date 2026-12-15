@@ -3,10 +3,8 @@ import { onMounted, onUnmounted, ref } from "vue";
 
 import AppIcon, { type IconName } from "../components/AppIcon.vue";
 import appIcon from "../assets/app-icon.svg";
-import { decodeMarkdown } from "../converters/markdown";
-import { decodeText } from "../converters/txt";
 import { getFileAdapter } from "../file";
-import { FileAccessError, type FileFilter, type FileHandle } from "../file/adapter";
+import { type FileFilter, type FileHandle } from "../file/adapter";
 import { assertOpenableSize, toUserMessage } from "../file/errors";
 import {
   ALL_OPEN_FILTERS,
@@ -15,15 +13,10 @@ import {
   TXT_FILTER,
   XLSX_CREATE_FILTER,
 } from "../file/filters";
-import {
-  detectFormat,
-  newDocument,
-  openBinaryDocument,
-  openDocument,
-  type DocumentFormat,
-} from "../stores/document";
-import { getLastDir, rememberLocation } from "../stores/lastDir";
-import { clearRecent, recentState, removeRecent, touchRecent } from "../stores/recent";
+import { detectFormat, newDocument, type DocumentFormat } from "../stores/document";
+import { getLastDir } from "../stores/lastDir";
+import { openByHandle, routeOpen } from "../stores/openFile";
+import { clearRecent, recentState, removeRecent } from "../stores/recent";
 
 const busy = ref(false);
 const message = ref("");
@@ -99,24 +92,6 @@ async function run(label: string, task: () => Promise<void>): Promise<void> {
   }
 }
 
-function routeOpen(handle: FileHandle, data: ArrayBuffer): void {
-  const format = detectFormat(handle.name);
-  if (!format) {
-    throw new FileAccessError("unsupported", `不支持的文件类型：${handle.name}`, {
-      path: handle.name,
-    });
-  }
-  if (format === "txt") {
-    openDocument(handle, decodeText(data));
-  } else if (format === "markdown") {
-    openDocument(handle, decodeMarkdown(data));
-  } else {
-    openBinaryDocument(handle, data);
-  }
-  touchRecent(handle);
-  rememberLocation(handle);
-}
-
 function openAny(): Promise<void> {
   return run("打开", async () => {
     const lastDir = getLastDir();
@@ -132,9 +107,7 @@ function openAny(): Promise<void> {
 
 async function openRecent(handle: FileHandle): Promise<void> {
   await run("打开", async () => {
-    const data = await (await getFileAdapter()).read(handle);
-    assertOpenableSize(data);
-    routeOpen(handle, data);
+    await openByHandle(handle);
   });
 }
 
